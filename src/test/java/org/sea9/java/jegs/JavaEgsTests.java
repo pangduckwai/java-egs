@@ -9,7 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Stack;
 
@@ -50,64 +52,82 @@ class JavaEgsTests {
 		assertArrayEquals(xpt, lst);
 	}
 
-	private static final int matchArrayKey(String key, String path) {
-		if (key == null) return -5;
-		if (!path.startsWith(key)) return -4;
-		if (!path.endsWith("]")) return -3;
+	private static final int matchArrayKey(String name, String path) {
+		if (name == null) return -7;
+		if (path == null) return -8;
+		if (name.equals(path)) return -2; // exact match, not an array
+		if (!path.startsWith(name)) return -6;
+		if (!path.endsWith("]")) return -5; // serach path not ends with "]", not an array
 
 		int len = path.length();
 		int idx = path.indexOf("[");
-		if (idx != key.length()) return -2; // includes the case "[" not found
+		if (idx != name.length()) return -4; // includes the case "[" not found, and path b4 "[" is not exactly equal the key
 
-		if (idx == (len-2)) return 0; // "[]" means all items within the array
+		if (idx == (len-2)) return -1; // "[]" means all items within the array
 
 		try {
-			return Integer.parseInt(path.substring(idx + 1, len - 1)) + 1;
+			return Integer.parseInt(path.substring(idx + 1, len - 1));
 		} catch (NumberFormatException e) {
-			return -1;
+			return -3;
 		}
 	}
 
 	@Test
 	public void matchTest() throws Exception {
-		String[] keys = {"there", null, "hello"};
-		String[] paths = {"hello", "hello[", "hell[]", "hello[]", "helloo[]", "hello]", "hello[49]", "hello[X]"};
+		String[] names = {"there", null, "hello"};
+		String[] paths = {"hello", "hello[", "hell[]", "hello[]", "helloo[]", "hello]", "hello[49]", "hello[X]", null};
 		int cnt = 0, rst;
-		for (String key : keys) {
+		for (String name : names) {
 			for (String path : paths) {
-				rst = matchArrayKey(key, path);
-				// System.out.printf("%6s <- %-9s => %d%n", key == null ? "<null>" : key, path, rst);
-				if (cnt < 8) {
-					assertEquals(-4, rst);
-				} else if (cnt < 16) {
-					assertEquals(-5, rst);
-				} else {
-					switch (cnt) {
-						case 16:
-							assertEquals(-3, rst);
-							break;
-						case 17:
-							assertEquals(-3, rst);
-							break;
-						case 18:
-							assertEquals(-4, rst);
-							break;
-						case 19:
-							assertEquals(0, rst);
-							break;
-						case 20:
-							assertEquals(-2, rst);
-							break;
-						case 21:
-							assertEquals(-2, rst);
-							break;
-						case 22:
-							assertEquals(50, rst);
-							break;
-						case 23:
-							assertEquals(-1, rst);
-							break;
-					}
+				rst = matchArrayKey(name, path);
+				switch (cnt) {
+					case 0:
+					case 1:
+					case 2:
+					case 3:
+					case 4:
+					case 5:
+					case 6:
+					case 7:
+						assertEquals(-6, rst);
+						break;
+					case 8:
+					case 26:
+						assertEquals(-8, rst);
+						break;
+					case 9:
+					case 10:
+					case 11:
+					case 12:
+					case 13:
+					case 14:
+					case 15:
+					case 16:
+					case 17:
+						assertEquals(-7, rst);
+						break;
+					case 18:
+						assertEquals(-2, rst);
+						break;
+					case 19:
+						assertEquals(-5, rst);
+						break;
+					case 20:
+						assertEquals(-6, rst);
+						break;
+					case 21:
+						assertEquals(-1, rst);
+						break;
+					case 22:
+					case 23:
+						assertEquals(-4, rst);
+						break;
+					case 24:
+						assertEquals(49, rst);
+						break;
+					case 25:
+						assertEquals(-3, rst);
+						break;
 				}
 				cnt ++;
 			}
@@ -166,6 +186,23 @@ class JavaEgsTests {
 					break;
 			}
 			cnt ++;
+		}
+	}
+
+	@Test
+	public void mapTest() throws Exception {
+		String[] keys = {"hello", "there", "!", "how", "are", "you"};
+		Map<String, Integer> map = new HashMap<>();
+		map.put("how", 2);
+		map.put("hello", 0);
+		map.put("are", 3);
+		map.put("there", 1);
+		map.put("you", 4);
+		for (String key : keys) {
+			map.merge(key, 0, (a, b) -> a + 1);
+		}
+		for (String key : keys) {
+			System.out.printf("%5s = %d\n", key, map.get(key));
 		}
 	}
 

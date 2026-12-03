@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Stack;
 
 import com.fasterxml.jackson.core.JsonFactory;
@@ -204,18 +203,14 @@ public class JsonProcessor {
 	}
 
 	private static final String getPath(Stack<String> stack) {
-		try {
-			Iterator<String> itr = stack.iterator();
+		if (stack.size() < 1) return JavaEgs.EMPTY;
 
-			StringBuilder sb = new StringBuilder(itr.next());
-			for (; itr.hasNext();) {
-				sb.append(JavaEgs.PERIOD).append(itr.next());
-			}
-
-			return sb.toString();
-		} catch (NoSuchElementException e) {
-			return JavaEgs.EMPTY;
+		Iterator<String> itr = stack.iterator();
+		StringBuilder sb = new StringBuilder(itr.next());
+		for (; itr.hasNext();) {
+			sb.append(JavaEgs.PERIOD).append(itr.next());
 		}
+		return sb.toString();
 	}
 
 	private static final String ERR_JSON_ROOT = "expecting root to be an object";
@@ -334,11 +329,7 @@ public class JsonProcessor {
 						} else {
 							// not matched and current token is null, means either the current node is the root, or is one of the array items of type object.
 							// therefore record the array index of this item in the map 'arrayIdx'.
-							if (!arrayIdx.containsKey(currArrayPath)) {
-								arrayIdx.put(currArrayPath, 0);
-							} else {
-								arrayIdx.merge(currArrayPath, 1, (a, b) -> a + b);
-							}
+							arrayIdx.merge(currArrayPath, 0, (a, b) -> a + 1);
 							if (arrayLkp.containsKey(currArrayPath)) {
 								// if an array index to lookup is recorded, check with the current index to see if matching should be (re)enabled or not
 								if (arrayLkp.get(currArrayPath).intValue() != arrayIdx.get(currArrayPath).intValue()) {
