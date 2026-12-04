@@ -98,88 +98,6 @@ class JavaEgsTests {
 		System.out.printf("I: %d; J: %d; K: %d\n", i, j, k);
 	}
 
-	private static final int matchArrayKey(String name, String path) {
-		if (name == null) return -7;
-		if (path == null) return -8;
-		if (name.equals(path)) return -2; // exact match, not an array
-		if (!path.startsWith(name)) return -6;
-		if (!path.endsWith("]")) return -5; // serach path not ends with "]", not an array
-
-		int len = path.length();
-		int idx = path.indexOf("[");
-		if (idx != name.length()) return -4; // includes the case "[" not found, and path b4 "[" is not exactly equal the key
-
-		if (idx == (len-2)) return -1; // "[]" means all items within the array
-
-		try {
-			return Integer.parseInt(path.substring(idx + 1, len - 1));
-		} catch (NumberFormatException e) {
-			return -3;
-		}
-	}
-
-	@Test
-	public void matchTest() throws Exception {
-		String[] names = {"there", null, "hello"};
-		String[] paths = {"hello", "hello[", "hell[]", "hello[]", "helloo[]", "hello]", "hello[49]", "hello[X]", null};
-		int cnt = 0, rst;
-		for (String name : names) {
-			for (String path : paths) {
-				rst = matchArrayKey(name, path);
-				switch (cnt) {
-					case 0:
-					case 1:
-					case 2:
-					case 3:
-					case 4:
-					case 5:
-					case 6:
-					case 7:
-						assertEquals(-6, rst);
-						break;
-					case 8:
-					case 26:
-						assertEquals(-8, rst);
-						break;
-					case 9:
-					case 10:
-					case 11:
-					case 12:
-					case 13:
-					case 14:
-					case 15:
-					case 16:
-					case 17:
-						assertEquals(-7, rst);
-						break;
-					case 18:
-						assertEquals(-2, rst);
-						break;
-					case 19:
-						assertEquals(-5, rst);
-						break;
-					case 20:
-						assertEquals(-6, rst);
-						break;
-					case 21:
-						assertEquals(-1, rst);
-						break;
-					case 22:
-					case 23:
-						assertEquals(-4, rst);
-						break;
-					case 24:
-						assertEquals(49, rst);
-						break;
-					case 25:
-						assertEquals(-3, rst);
-						break;
-				}
-				cnt ++;
-			}
-		}
-	}
-
 	private static final String getPath(Stack<String> stack) {
 		try {
 			Iterator<String> itr = stack.iterator();
@@ -258,7 +176,7 @@ class JavaEgsTests {
 		stack.push(JsonProcessor.Path.instance("you"));
 		stack.push(JsonProcessor.Path.instance("are"));
 		stack.push(JsonProcessor.Path.instance("how", 2));
-		stack.push(JsonProcessor.Path.instance("there"));
+		stack.push(JsonProcessor.Path.instance("there", 3, 5));
 		stack.push(JsonProcessor.Path.instance("hello"));
 		System.out.println(JsonProcessor.Path.path(stack));
 	}
@@ -269,7 +187,7 @@ class JavaEgsTests {
 		stack.push(JsonProcessor.Path.instance("you"));
 		stack.push(JsonProcessor.Path.instance("are"));
 		stack.push(JsonProcessor.Path.instance("how", 2));
-		stack.push(JsonProcessor.Path.instance("there"));
+		stack.push(JsonProcessor.Path.instance("there", 3, 5));
 		stack.push(JsonProcessor.Path.instance("hello"));
 		String[] buff = JsonProcessor.Path.toArray(stack);
 		List<String> list = new ArrayList<>();
@@ -281,7 +199,7 @@ class JavaEgsTests {
 
 	@Test
 	public void parsePathTest() throws Exception {
-		String[] paths = {"hello", "hello[", "hell[]", "hello[]", "helloo[]", "hello]", "hello[49]", "hello[X]", null};
+		String[] paths = {"hello", "hello[", "hell[]", "hello[]", "helloo[]", "hello]", "hello[49]", "hello[X]", null, "hello[4][9]"};
 		int cnt = 0;
 		JsonProcessor.Path p;
 		for (String path : paths) {
@@ -296,26 +214,31 @@ class JavaEgsTests {
 					switch (cnt) {
 						case 0:
 							assertEquals("hello", p.name());
-							assertEquals(-2, p.index());
+							assertEquals(0, p.index().length);
 							break;
 						case 2:
 							assertEquals("hell", p.name());
-							assertEquals(-1, p.index());
+							assertEquals(-1, p.index()[0]);
 							break;
 						case 3:
 							assertEquals("hello", p.name());
-							assertEquals(-1, p.index());
+							assertEquals(-1, p.index()[0]);
 							break;
 						case 4:
 							assertEquals("helloo", p.name());
-							assertEquals(-1, p.index());
+							assertEquals(-1, p.index()[0]);
 							break;
 						case 6:
 							assertEquals("hello", p.name());
-							assertEquals(49, p.index());
+							assertEquals(49, p.index()[0]);
 							break;
 						case 8:
 							assertNull(p);
+							break;
+						case 9:
+							assertEquals("hello", p.name());
+							assertEquals(4, p.index()[0]);
+							assertEquals(9, p.index()[1]);
 							break;
 					}
 			}

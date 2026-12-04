@@ -186,13 +186,12 @@ public class JsonProcessor {
 	private static final String ERR_PATH_FORMAT = "invalid path format %s";
 	private static final String ERR_INVALID_PATH = "invalid path %s %s";
 
-	private static final String SBS = "[";
-	private static final String SBE = "]";
+	private static final String SBT = "[";    // Square Bracket sTart
+	private static final String SBE = "]";    // Square Bracket End
+	private static final String SBS = "[]";   // Square BracketS
+	private static final String SBF = "[%d]"; // Square Bracket Format
 
 	public static class Path {
-		private static final String FORMAT0 = "%s[%d]";
-		private static final String FORMAT1 = "%s[]";
-
 		private String n;
 		/**
 		 * name of the path item.
@@ -201,49 +200,101 @@ public class JsonProcessor {
 			return n;
 		}
 
-		private int i;
+		private int[] i;
 		/**
-		 * index of the path item if it is part of an array.
-		 * -1 means this path is referring to all elements inside the path item, which is an array.
-		 * -2 means this is not an element of an array.
+		 * indices of the path item if it is part of an array.
+		 * - <empty> the node is not an element of an array.
+		 * - (i[x] == -1) means this path is referring to all elements inside the path item, which is an array.
 		 */
-		public int index() {
-			return i;
-		}
-		public int next() {
-			if (i < -1) {
-				throw new RuntimeException(String.format(ERR_INVALID_PATH, n, Integer.toString(i)));
-			}
-			i ++;
+		public int[] index() {
 			return i;
 		}
 
-		private Path(String name, int index) {
+		/**
+		 * Increment the array index of the latest level.
+		 */
+		public int nextIndex() {
+			int len = i.length - 1;
+			if (len < 0) {
+				throw new RuntimeException(String.format(ERR_INVALID_PATH, n, Integer.toString(len)));
+			}
+			i[len] ++;
+			return i[len];
+		}
+
+		/**
+		 * Add a level of the array index.
+		 */
+		public int nextLevel() {
+			int j;
+			int[] t = new int[i.length + 1];
+			for (j = 0; j < i.length; j ++) {
+				t[j] = i[j];
+			}
+			t[j] = -1;
+			i = t;
+			return j;
+		}
+
+		private Path(String name, int... index) {
 			n = name;
-			i = index;
+			if (index != null && index.length > 0) {
+				i = new int[index.length];
+				for (int j = 0; j < index.length; j ++)
+					i[j] = index[j];
+			} else {
+				i = new int[0];
+			}
+		}
+
+		public static final Path instance(String name) {
+			return new Path(name);
+		}
+		public static final Path instance(String name, int... index) {
+			return new Path(name, index);
 		}
 
 		@Override 
 		public final String toString() {
-			if (this.i >= 0) {
-				return String.format(FORMAT0, this.n, this.i);
-			} else if (this.i == -1) {
-				return String.format(FORMAT1, this.n);
+			if (i.length <= 0) {
+				return n;
 			} else {
-				return this.n;
+				StringBuilder sb = new StringBuilder(n);
+				for (int j = 0; j < i.length; j ++) {
+					if (i[j] == -1) {
+						sb.append(SBS);
+					} else {
+						sb.append(String.format(SBF, i[j]));
+					}
+				}
+				return sb.toString();
 			}
+		}
+
+		/**
+		 * NOTE: in 'loose' mode, "xyz[]" (self) equals "xyz[999]" (other), but "xyz[999]" (self) does not equal "xyz[]" (other)
+		 */
+		private final boolean _equals(Object o, boolean loose) {
+			if (!(o instanceof Path)) return false;
+
+			Path oth = (Path) o;
+			if (!n.equals(oth.n)) return false; // don't need to check the indices if names not the same
+			if (i.length != oth.i.length) return false; // don't need to check further if dimensions of Path.i are not the same
+			if (i.length <= 0) return true;
+
+			for (int j = 0; j < i.length; j ++) {
+				if (loose) {
+					if (!((i[j] == -1 && oth.i[j] >= -1) || (i[j] > -1 && i[j] == oth.i[j]))) return false;
+				} else {
+					if (i[j] != oth.i[j]) return false; // not equal, don't need to check further
+				}
+			}
+			return true;
 		}
 
 		@Override 
 		public final boolean equals(Object o) {
-			if (o instanceof Path) {
-				return this.n.equals(((Path) o).n) && this.i == ((Path) o).i;
-			} else if (o instanceof String) {
-				Path oth = parse((String) o);
-				return this.n.equals(oth.n) && this.i == oth.i;
-			} else {
-				return false;
-			}
+			return _equals(o, false);
 		}
 
 		public static final Path parse(String str) {
@@ -251,28 +302,41 @@ public class JsonProcessor {
 				return null;
 			}
 
-			int i0 = str.indexOf(SBS);
-			int i1 = str.indexOf(SBE);
-			if (i0 < 0 && i1 < 0) { // no '[' and ']'
-				return new Path(str, -2); // non-array path
-			} else if (i0 > 0 && i1 == (str.length()-1)) {
-				String key = str.substring(0, i0);
-				if (i0 == (i1-1)) {
-					return new Path(key, -1); // "[]" means all items in the array
+			int il = 0; // last index
+			int is = str.indexOf(SBT);
+			int ie = str.indexOf(SBE);
+			if (is < 0 && ie < 0) { // no '[' and ']'
+				return instance(str); // non-array path
+			}
+
+			String key = str.substring(0, is);
+			List<Integer> lst = new ArrayList<>();
+			boolean okay = false;
+			while (is >= 0 && ie >= 0) {
+				okay = false;
+				if (ie <= is || is < il) {
+					// throw new RuntimeException(String.format(ERR_PATH_FORMAT, str));
+					throw new RuntimeException(String.format("'%s' error: %d : %d (%d)", str, is, ie, il));
+				} else if (is == (ie - 1)) {
+					lst.add(-1); // "[]" - all items in the array
+					okay = true;
 				} else {
 					try {
-						return new Path(key, Integer.parseInt(str.substring(i0+1, i1)));
-					} catch (NumberFormatException e) {}
+						lst.add(Integer.parseInt(str.substring(is+1, ie)));
+						okay = true;
+					} catch (NumberFormatException e) {
+						throw new RuntimeException(String.format(ERR_INVALID_PATH, str, e));
+					}
 				}
+				il = ie + 1;
+				is = str.indexOf(SBT, il);
+				ie = str.indexOf(SBE, il);
+			}
+
+			if (okay) {
+				return instance(key, lst.stream().mapToInt(i -> i).toArray());
 			}
 			throw new RuntimeException(String.format(ERR_PATH_FORMAT, str));
-		}
-
-		public static final Path instance(String name) {
-			return new Path(name, -2);
-		}
-		public static final Path instance(String name, int index) {
-			return new Path(name, index);
 		}
 
 		public static final String path(Collection<Path> coll) {
@@ -304,29 +368,14 @@ public class JsonProcessor {
 			int i;
 			for (i = 0; i < p; i ++) {
 				if (i >= k) break; // path has more items than lookup
-				if (!path.get(i).name().equals(lookup.get(i).name())) break; // use "not equal" + break to ensure the mathcing is consecutive
-				if (lookup.get(i).index() != -1) {
-					if (path.get(i).index() != lookup.get(i).index()) break;
-				} else {
-					if (path.get(i).index() < -1) break;
-				}
+				if (!lookup.get(i)._equals(path.get(i), true)) break; // use "not equal" + break to ensure the mathcing is consecutive
 			}
 
-			// if the loop break early because of 1) not matching half way, or 2) path has more items than lookup,
+			// if the loop break early because of 1) not matching item found half way, or 2) path has more items than lookup,
 			// there is no point to process the additional 'last' node
 			if (last != null && i == p && i < k) {
 				p ++;
-				if (last.name().equals(lookup.get(i).name())) {
-					if (lookup.get(i).index() != -1) {
-						if (last.index() == lookup.get(i).index()) {
-							i ++;
-						}
-					} else {
-						if (last.index() >= -1) {
-							i ++;
-						}
-					}
-				}
+				if (lookup.get(i)._equals(last, true)) i ++;
 			}
 
 			if (i <= 0) {
@@ -417,7 +466,7 @@ public class JsonProcessor {
 				case START_OBJECT:
 					if (currName == null) { // current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) { // not the root, it is one of the array items of type object
-							currentPath.peek().next(); // record the array index of this item
+							currentPath.peek().nextIndex(); // record the array index of this item
 						}
 						for (idx = 0; idx < lookupCount; idx ++) {
 							switch (Path.match(currentPath, null, lookupPaths.get(idx))) {
@@ -476,8 +525,10 @@ public class JsonProcessor {
 					}
 					break;
 				case START_ARRAY:
-					if (currName == null) {
-						// TODO HERE
+					if (currName == null) {  // current token is null, means either the current node is the root, or is one of the array items of type array.
+						if (!currentPath.empty()) { // not the root, it is one of the array items of type array
+							currentPath.peek().nextLevel();
+						}
 					} else if (lookupCount > 0) {
 						currPath = Path.instance(currName, -1);
 						for (idx = 0; idx < lookupCount; idx ++) {
@@ -519,7 +570,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().next();
+							currentPath.peek().nextIndex();
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -536,7 +587,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().next();
+							currentPath.peek().nextIndex();
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -552,7 +603,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().next();
+							currentPath.peek().nextIndex();
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -568,7 +619,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().next();
+							currentPath.peek().nextIndex();
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -584,7 +635,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().next();
+							currentPath.peek().nextIndex();
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -600,7 +651,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().next();
+							currentPath.peek().nextIndex();
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
