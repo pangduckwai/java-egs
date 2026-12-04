@@ -9,10 +9,9 @@ import java.nio.file.LinkOption;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Stack;
 
 import com.fasterxml.jackson.core.JsonFactory;
@@ -181,41 +180,166 @@ public class JsonProcessor {
 		}
 	}
 
+	private static final String ERR_CGF_MISSING = "configuration missing";
+	private static final String ERR_INPUT_MISSING = "input file path missing";
+	private static final String ERR_JSON_ROOT = "expecting root to be an object";
+	private static final String ERR_PATH_FORMAT = "invalid path format %s";
+	private static final String ERR_INVALID_PATH = "invalid path %s %s";
+
 	private static final String SBS = "[";
 	private static final String SBE = "]";
 
-	private static final int matchArrayKey(String key, String path) {
-		if (key == null) return -6;
-		if (!path.startsWith(key)) return -5;
-		if (!path.endsWith(SBE)) return -4; // serach path not ends with "]", not an array
+	public static class Path {
+		private static final String FORMAT0 = "%s[%d]";
+		private static final String FORMAT1 = "%s[]";
 
-		int len = path.length();
-		int idx = path.indexOf(SBS);
-		if (idx != key.length()) return -3; // includes the case "[" not found, and path b4 "[" is not exactly equal the key
+		private String n;
+		/**
+		 * name of the path item.
+		 */
+		public String name() {
+			return n;
+		}
 
-		if (idx == (len-2)) return -1; // "[]" means matching all items within the array
+		private int i;
+		/**
+		 * index of the path item if it is part of an array.
+		 * -1 means this path is referring to all elements inside the path item, which is an array.
+		 * -2 means this is not an element of an array.
+		 */
+		public int index() {
+			return i;
+		}
+		public int next() {
+			if (i < -1) {
+				throw new RuntimeException(String.format(ERR_INVALID_PATH, n, Integer.toString(i)));
+			}
+			i ++;
+			return i;
+		}
 
-		try {
-			return Integer.parseInt(path.substring(idx + 1, len - 1)); // return the specified array index to lookup
-		} catch (NumberFormatException e) {
-			return -2; // the chars between "[" and "]" are not numeric
+		private Path(String name, int index) {
+			n = name;
+			i = index;
+		}
+
+		@Override 
+		public final String toString() {
+			if (this.i >= 0) {
+				return String.format(FORMAT0, this.n, this.i);
+			} else if (this.i == -1) {
+				return String.format(FORMAT1, this.n);
+			} else {
+				return this.n;
+			}
+		}
+
+		@Override 
+		public final boolean equals(Object o) {
+			if (o instanceof Path) {
+				return this.n.equals(((Path) o).n) && this.i == ((Path) o).i;
+			} else if (o instanceof String) {
+				Path oth = parse((String) o);
+				return this.n.equals(oth.n) && this.i == oth.i;
+			} else {
+				return false;
+			}
+		}
+
+		public static final Path parse(String str) {
+			if (str == null) {
+				return null;
+			}
+
+			int i0 = str.indexOf(SBS);
+			int i1 = str.indexOf(SBE);
+			if (i0 < 0 && i1 < 0) { // no '[' and ']'
+				return new Path(str, -2); // non-array path
+			} else if (i0 > 0 && i1 == (str.length()-1)) {
+				String key = str.substring(0, i0);
+				if (i0 == (i1-1)) {
+					return new Path(key, -1); // "[]" means all items in the array
+				} else {
+					try {
+						return new Path(key, Integer.parseInt(str.substring(i0+1, i1)));
+					} catch (NumberFormatException e) {}
+				}
+			}
+			throw new RuntimeException(String.format(ERR_PATH_FORMAT, str));
+		}
+
+		public static final Path instance(String name) {
+			return new Path(name, -2);
+		}
+		public static final Path instance(String name, int index) {
+			return new Path(name, index);
+		}
+
+		public static final String path(Collection<Path> coll) {
+			if (coll.size() < 1) return JavaEgs.EMPTY;
+			Iterator<Path> itr = coll.iterator();
+			StringBuilder sb = new StringBuilder(itr.next().toString());
+			for (; itr.hasNext();) {
+				sb.append(JavaEgs.PERIOD).append(itr.next());
+			}
+			return sb.toString();
+		}
+
+		public static final String[] toArray(Collection<Path> coll) {
+			if (coll == null) return null;
+			String[] rst = new String[coll.size()];
+			if (coll.size() < 1) return rst;
+			int idx = 0;
+			for (Iterator<Path> itr = coll.iterator(); itr.hasNext(); ) {
+				rst[idx++] = itr.next().toString();
+			}
+			return rst;
+		}
+
+		@SuppressWarnings("null")
+		public static final int match(Stack<Path> path, Path last, List<Path> lookup) {
+			if ((path == null && last == null) || lookup == null) return 0;
+			int p = (path == null) ? 0 : path.size();
+			int k = lookup.size();
+			int i;
+			for (i = 0; i < p; i ++) {
+				if (i >= k) break; // path has more items than lookup
+				if (!path.get(i).name().equals(lookup.get(i).name())) break; // use "not equal" + break to ensure the mathcing is consecutive
+				if (lookup.get(i).index() != -1) {
+					if (path.get(i).index() != lookup.get(i).index()) break;
+				} else {
+					if (path.get(i).index() < -1) break;
+				}
+			}
+
+			// if the loop break early because of 1) not matching half way, or 2) path has more items than lookup,
+			// there is no point to process the additional 'last' node
+			if (last != null && i == p && i < k) {
+				p ++;
+				if (last.name().equals(lookup.get(i).name())) {
+					if (lookup.get(i).index() != -1) {
+						if (last.index() == lookup.get(i).index()) {
+							i ++;
+						}
+					} else {
+						if (last.index() >= -1) {
+							i ++;
+						}
+					}
+				}
+			}
+
+			if (i <= 0) {
+				return 0; // not match at all
+			} else if (p > k) {
+				return 3; // already matched, but the path is a deeper node
+			} else if (i < k) {
+				return 1; // ontract
+			} else {
+				return 2; // matched
+			}
 		}
 	}
-
-	private static final String getPath(Stack<String> stack) {
-		if (stack.size() < 1) return JavaEgs.EMPTY;
-
-		Iterator<String> itr = stack.iterator();
-		StringBuilder sb = new StringBuilder(itr.next());
-		for (; itr.hasNext();) {
-			sb.append(JavaEgs.PERIOD).append(itr.next());
-		}
-		return sb.toString();
-	}
-
-	private static final String ERR_JSON_ROOT = "expecting root to be an object";
-	private static final String ERR_INPUT_MISSING = "input file path missing";
-	private static final String ERR_CGF_MISSING = "configuration missing";
 
 	/**
 	 * The functional interface to invoke on JSON elements received during parsing.
@@ -223,24 +347,22 @@ public class JsonProcessor {
 	public interface Action {
 		/**
 		 * The abstract function in the Action functional interface.
-		 * @param index    index of the looked-up element.
-		 * @param sequence number of the match sets.
-		 * @param token    current json token from jackson.
-		 * @param key      key of the current json item.
-		 * @param current  path of keys of the current json item.
-		 * @param lookup   path of keys of the looked-up json item.
-		 * @param found    target json item reached if true.
-		 * @param value    value of the current json item.
-		 * @param out      stream to write processed output to.
+		 * @param lookupIndex    index of the looked-up element.
+		 * @param lookupSequence number of the match sets.
+		 * @param tokenType      type of the current json node being parsed.
+		 * @param tokenName      name of the current json node being parsed.
+		 * @param tokenPath      path (in terms of token names) of the current json node from root.
+		 * @param lookupMatched  target json item reached if true.
+		 * @param value          value of the current json node.
+		 * @param out            stream to write the processed output to.
 		 */
 		public void exec(
-			int index,
-			int sequence,
-			JsonToken token,
-			String key,
-			String[] current,
-			String[] lookup,
-			boolean found,
+			int lookupIndex,
+			int lookupSequence,
+			JsonToken tokenType,
+			String tokenName,
+			String[] tokenPath,
+			boolean lookupMatched,
 			Object value,
 			PrintStream out
 		);
@@ -256,7 +378,7 @@ public class JsonProcessor {
 	 * @throws JsonParseException
 	 * @throws IOException
 	 */
-	@SuppressWarnings("null")
+	@SuppressWarnings({ "null" })
 	public static final void process(
 		JsonParser parser,
 		PrintStream out,
@@ -269,92 +391,84 @@ public class JsonProcessor {
 			throw new RuntimeException(ERR_JSON_ROOT);
 		}
 
-		String[] buff = {}; // for the use of Collection.toArray(T[])
-		String curr; // name of the current JSON node
-		Stack<String> currPath = new Stack<>(); // record the path (from root) of the current JSON node
-		List<Stack<String>> lookupPaths = new ArrayList<Stack<String>>(); // record the progress of each lookup path
-		int[] heights; // latest height of each lookup path stacks, equal lookups[n].length means the nth lookup path has been matched
-
-		int lookCnt = 0; // number of lookup paths. this value is null safe (equals 0 for both null or empty path), therefore the '@SuppressWarnings("null")' is to supress the false alarm
-		int seq = 0, idx; // 'seq' - sequence num of matched results; 'idx' - index of lookup paths (always < 'lookCnt')
-		if (lookups != null && lookups.length > 0) {
-			lookCnt = lookups.length;
+		int idx, lookupCount = (lookups != null && lookups.length > 0) ? lookups.length : 0; // 'idx' - index of lookup paths (always < 'lookupCount')
+		List<List<Path>> lookupPaths = new ArrayList<>(); // JSON paths of the items to lookup
+		for (idx = 0; idx < lookupCount; idx ++) {
+			List<Path> row = new ArrayList<>();
+			for (String lk : lookups[idx]) {
+				row.add(Path.parse(lk));
+			}
+			lookupPaths.add(row);
 		}
-		heights = new int[lookCnt];
-		lookupPaths = new ArrayList<>();
-		for (idx = 0; idx < lookCnt; idx ++)
-			lookupPaths.add(new Stack<>());
 
-		Stack<String> currArray = new Stack<>(); // similar to 'currPath' but only contains node names of arrays in the incoming JSON data
-		String currArrayPath; // 'currArray' names with dots (.) as separators
-		Map<String, Integer> arrayIdx = new HashMap<>(); // current index of the array denoted by the array path (the map key)
-		Map<String, Integer> arrayLkp = new HashMap<>(); // record the index to lookup specified by the lookup paths
+		Stack<Path> currentPath = new Stack<>();
+
+		int seq = 0; // 'seq' - sequence num of matched results
 		boolean found = false; // flag to indicate at least a match has been found in one of the previous JSON node
-		boolean matchAllItems = true; // indicates should match all array items, false means an index is specified in the lookup path
-		boolean matching = true; // indicates should attempt to match for lookups during the current parsing
+		String currName;
+		Path currPath;
 
 		while (token != null) {
-			curr = parser.currentName(); // The method getCurrentName() from the type JsonParser is deprecated
-			for (idx = 0; idx < lookCnt; idx ++)
-				heights[idx] = lookupPaths.get(idx).size();
+			boolean ontrack = false; // 'ontrack' means the current node is in one of the search path, but not reached the lookup target yet
+			boolean matched = false; // 'matched' means at least 1 lookup path matched by the current node
+			currName = parser.currentName(); // The method getCurrentName() from the type JsonParser is deprecated
 
-			currArrayPath = getPath(currArray);
-
-			boolean ontrack = false, matched = false; // 'ontrack' means the current node is in one of the search path, but not reached the lookup target yet
-			int lookIdx = -7;
 			switch (token) {
 				case START_OBJECT:
-					if (lookCnt > 0) {
-						for (idx = 0; idx < lookCnt; idx ++) {
-							if (lookups[idx][heights[idx]].equals(curr)) {
-								ontrack = true;
-								if (matching && heights[idx] == lookups[idx].length - 1) { // found!
-									matched = true;
-
+					if (currName == null) { // current token is null, means either the current node is the root, or is one of the array items of type object.
+						if (!currentPath.empty()) { // not the root, it is one of the array items of type object
+							currentPath.peek().next(); // record the array index of this item
+						}
+						for (idx = 0; idx < lookupCount; idx ++) {
+							switch (Path.match(currentPath, null, lookupPaths.get(idx))) {
+								case 1:
+									ontrack = true;
+									break;
+								case 2:
 									// do not push to stacks here because after 'readValueAsTree', the corresponding END_OBJECT event is not fired
-									action.exec(idx, seq, token, curr, currPath.toArray(buff), lookupPaths.get(idx).toArray(buff), true, parser.readValueAsTree(), out);
-								} else {
-									lookupPaths.get(idx).push(curr);
-								}
+									matched = true;
+									action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.readValueAsTree(), out);
+									break;
+							}
+						}
+					} else if (lookupCount > 0) {
+						currPath = Path.instance(currName);
+						for (idx = 0; idx < lookupCount; idx ++) {
+							switch (Path.match(currentPath, currPath, lookupPaths.get(idx))) {
+								case 1:
+									ontrack = true;
+									break;
+								case 2: // found!
+									// do not push to stacks here because after 'readValueAsTree', the corresponding END_OBJECT event is not fired
+									matched = true;
+									action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.readValueAsTree(), out);
+									break;
 							}
 						}
 						if (matched) {
 							break;
-						} else if (curr != null) {
+						} else {
 							if (ontrack || !skip) {
-								currPath.push(curr);
+								currentPath.push(currPath);
 							} else {
 								parser.skipChildren();
 							}
-						} else {
-							// not matched and current token is null, means either the current node is the root, or is one of the array items of type object.
-							// therefore record the array index of this item in the map 'arrayIdx'.
-							arrayIdx.merge(currArrayPath, 0, (a, b) -> a + 1);
-							if (arrayLkp.containsKey(currArrayPath)) {
-								// if an array index to lookup is recorded, check with the current index to see if matching should be (re)enabled or not
-								if (arrayLkp.get(currArrayPath).intValue() != arrayIdx.get(currArrayPath).intValue()) {
-									matching = matchAllItems; // revert the 'matching' flag back to the value before the current index matched with the recorded lookup index
-									if (skip) parser.skipChildren();
-								} else {
-									matching = true; // the indices match, enable matching until encountering the next array object
-								}
-							}
 						}
-					} else if (curr != null) {
-						currPath.push(curr);
+					} else {
+						currentPath.push(Path.instance(currName));
 					}
-					action.exec(-1, -1, token, curr, currPath.toArray(buff), null, false, null, out);
+					action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, null, out);
 					break;
 				case END_OBJECT:
-					if (!currPath.isEmpty() && currPath.peek().equals(curr)) {
-						currPath.pop();
-					}
-					for (idx = 0; idx < lookCnt; idx ++) {
-						if (heights[idx] > 0 && lookupPaths.get(idx).peek().equals(curr)) {
-							lookupPaths.get(idx).pop();
+					if (currName != null) {
+						if (!currentPath.empty()) {
+							currPath = currentPath.peek();
+							if (!currPath.name().equals(currName)) {
+								throw new RuntimeException(String.format(ERR_INVALID_PATH, currPath.name(), currName));
+							}
+							currentPath.pop();
 						}
-					}
-					if (found && curr == null) {
+					} else if (found) {
 						// since at least 1 lookup has been matched when processing the current nameless object (an array item),
 						// and the end of this array item is reached, increment the result sequence num and clear the 'found' flag
 						seq ++;
@@ -362,121 +476,148 @@ public class JsonProcessor {
 					}
 					break;
 				case START_ARRAY:
-					if (lookCnt > 0) {
-						for (idx = 0; idx < lookCnt; idx ++) {
-							lookIdx = matchArrayKey(curr, lookups[idx][heights[idx]]);
-							if (lookIdx >= -1) {
-								ontrack = true;
-								if (matching && heights[idx] == lookups[idx].length - 1) { // found!
-									matched = true;
-
-									// do not push to stacks here because after 'readValueAsTree', the corresponding END_ARRAY event is not fired
-									action.exec(idx, seq, token, curr, currPath.toArray(buff), lookupPaths.get(idx).toArray(buff), true, parser.readValueAsTree(), out);
-								} else {
-									lookupPaths.get(idx).push(curr);
-								}
+					if (currName == null) {
+						// TODO HERE
+					} else if (lookupCount > 0) {
+						currPath = Path.instance(currName, -1);
+						for (idx = 0; idx < lookupCount; idx ++) {
+							switch (Path.match(currentPath, currPath, lookupPaths.get(idx))) {
+								case 1:
+									ontrack = true;
+									break;
+								case 2: // found!
+									matched = true; // do not push to stacks here because after 'readValueAsTree', the corresponding END_ARRAY event is not fired
+									action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.readValueAsTree(), out);
+									break;
 							}
 						}
 						if (matched) {
 							break;
-						} else if (curr != null) {
+						} else {
 							if (ontrack || !skip) {
-								currPath.push(curr);
-								currArray.push(curr);
-
-								if (lookIdx >= 0) {
-									// remember the specified array index to lookup
-									arrayLkp.put(getPath(currArray), lookIdx);
-									matchAllItems = false; // since an index is specified in the lookup path
-									matching = false;
-								}
+								currentPath.push(currPath);
 							} else {
 								parser.skipChildren();
 							}
 						}
-					} else if (curr != null) {
-						currPath.push(curr);
+					} else {
+						currentPath.push(Path.instance(currName, -1));
 					}
-					action.exec(-1, -1, token, curr, currPath.toArray(buff), null, false, null, out);
+					action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, null, out);
 					break;
 				case END_ARRAY:
-					if (!currPath.isEmpty() && currPath.peek().equals(curr)) {
-						currPath.pop();
-					}
-					if (!currArray.isEmpty() && currArray.peek().equals(curr)) {
-						arrayIdx.remove(currArrayPath); // remove to avoid map key clashes
-						currArray.pop();
-					}
-					for (idx = 0; idx < lookCnt; idx ++) {
-						if (heights[idx] > 0 && lookupPaths.get(idx).peek().equals(curr)) {
-							lookupPaths.get(idx).pop();
+					if (currName != null && !currentPath.empty()) {
+						currPath = currentPath.peek();
+						if (!currPath.name().equals(currName)) {
+							throw new RuntimeException(String.format(ERR_INVALID_PATH, currPath.name(), currName));
 						}
+						currentPath.pop();
 					}
 					break;
 				case VALUE_STRING:
-					for (idx = 0; idx < lookCnt; idx ++) {
-						if (matching && lookCnt > 0 && lookupPaths.get(idx).size() == (lookups[idx].length - 1) && lookups[idx][lookups[idx].length-1].equals(curr)) {
-							matched = true;
-							action.exec(idx, seq, token, curr, currPath.toArray(buff), lookupPaths.get(idx).toArray(buff), true, parser.getText(), out);
+					if (currName == null) {
+						// current token is null, means either the current node is the root, or is one of the array items of type object.
+						if (!currentPath.empty()) {
+							// not the root, it is one of the array items of type object
+							currentPath.peek().next();
 						}
 					}
-					if (!matched) action.exec(-1, -1, token, curr, currPath.toArray(buff), null, false, parser.getText(), out);
+					for (idx = 0; idx < lookupCount; idx ++) {
+						if (Path.match(currentPath, Path.instance(currName), lookupPaths.get(idx)) == 2) {
+							matched = true;
+							action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.getText(), out);
+						}
+					}
+					if (!matched) action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, parser.getText(), out);
 					break;
 				case VALUE_TRUE:
 				case VALUE_FALSE:
-					for (idx = 0; idx < lookCnt; idx ++) {
-						if (matching && lookCnt > 0 && lookupPaths.get(idx).size() == (lookups[idx].length - 1) && lookups[idx][lookups[idx].length-1].equals(curr)) {
-							matched = true;
-							action.exec(idx, seq, token, curr, currPath.toArray(buff), lookupPaths.get(idx).toArray(buff), true, parser.getBooleanValue(), out);
+					if (currName == null) {
+						// current token is null, means either the current node is the root, or is one of the array items of type object.
+						if (!currentPath.empty()) {
+							// not the root, it is one of the array items of type object
+							currentPath.peek().next();
 						}
 					}
-					if (!matched) action.exec(-1, -1, token, curr, currPath.toArray(buff), null, false, parser.getBooleanValue(), out);
+					for (idx = 0; idx < lookupCount; idx ++) {
+						if (Path.match(currentPath, Path.instance(currName), lookupPaths.get(idx)) == 2) {
+							matched = true;
+							action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.getText(), out);
+						}
+					}
+					if (!matched) action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, parser.getBooleanValue(), out);
 					break;
 				case VALUE_NUMBER_INT:
-					for (idx = 0; idx < lookCnt; idx ++) {
-						if (matching && lookCnt > 0 && lookupPaths.get(idx).size() == (lookups[idx].length - 1) && lookups[idx][lookups[idx].length-1].equals(curr)) {
-							matched = true;
-							action.exec(idx, seq, token, curr, currPath.toArray(buff), lookupPaths.get(idx).toArray(buff), true, parser.getLongValue(), out);
+					if (currName == null) {
+						// current token is null, means either the current node is the root, or is one of the array items of type object.
+						if (!currentPath.empty()) {
+							// not the root, it is one of the array items of type object
+							currentPath.peek().next();
 						}
 					}
-					if (!matched) action.exec(-1, -1, token, curr, currPath.toArray(buff), null, false, parser.getLongValue(), out);
+					for (idx = 0; idx < lookupCount; idx ++) {
+						if (Path.match(currentPath, Path.instance(currName), lookupPaths.get(idx)) == 2) {
+							matched = true;
+							action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.getText(), out);
+						}
+					}
+					if (!matched) action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, parser.getLongValue(), out);
 					break;
 				case VALUE_NUMBER_FLOAT:
-					for (idx = 0; idx < lookCnt; idx ++) {
-						if (matching && lookCnt > 0 && lookupPaths.get(idx).size() == (lookups[idx].length - 1) && lookups[idx][lookups[idx].length-1].equals(curr)) {
-							matched = true;
-							action.exec(idx, seq, token, curr, currPath.toArray(buff), lookupPaths.get(idx).toArray(buff), true, parser.getDecimalValue(), out);
+					if (currName == null) {
+						// current token is null, means either the current node is the root, or is one of the array items of type object.
+						if (!currentPath.empty()) {
+							// not the root, it is one of the array items of type object
+							currentPath.peek().next();
 						}
 					}
-					if (!matched) action.exec(-1, -1, token, curr, currPath.toArray(buff), null, false, parser.getDecimalValue(), out);
+					for (idx = 0; idx < lookupCount; idx ++) {
+						if (Path.match(currentPath, Path.instance(currName), lookupPaths.get(idx)) == 2) {
+							matched = true;
+							action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.getText(), out);
+						}
+					}
+					if (!matched) action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, parser.getDecimalValue(), out);
 					break;
 				case VALUE_EMBEDDED_OBJECT:
-					for (idx = 0; idx < lookCnt; idx ++) {
-						if (matching && lookCnt > 0 && lookupPaths.get(idx).size() == (lookups[idx].length - 1) && lookups[idx][lookups[idx].length-1].equals(curr)) {
-							matched = true;
-							action.exec(idx, seq, token, curr, currPath.toArray(buff), lookupPaths.get(idx).toArray(buff), true, parser.getEmbeddedObject(), out);
+					if (currName == null) {
+						// current token is null, means either the current node is the root, or is one of the array items of type object.
+						if (!currentPath.empty()) {
+							// not the root, it is one of the array items of type object
+							currentPath.peek().next();
 						}
 					}
-					if (!matched) action.exec(-1, -1, token, curr, currPath.toArray(buff), null, false, parser.getEmbeddedObject(), out);
+					for (idx = 0; idx < lookupCount; idx ++) {
+						if (Path.match(currentPath, Path.instance(currName), lookupPaths.get(idx)) == 2) {
+							matched = true;
+							action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.getText(), out);
+						}
+					}
+					if (!matched) action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, parser.getEmbeddedObject(), out);
 					break;
 				case VALUE_NULL:
-					for (idx = 0; idx < lookCnt; idx ++) {
-						if (matching && lookCnt > 0 && lookupPaths.get(idx).size() == (lookups[idx].length - 1) && lookups[idx][lookups[idx].length-1].equals(curr)) {
-							matched = true;
-							action.exec(idx, seq, token, curr, currPath.toArray(buff), lookupPaths.get(idx).toArray(buff), true, null, out);
+					if (currName == null) {
+						// current token is null, means either the current node is the root, or is one of the array items of type object.
+						if (!currentPath.empty()) {
+							// not the root, it is one of the array items of type object
+							currentPath.peek().next();
 						}
 					}
-					if (!matched) action.exec(-1, -1, token, curr, currPath.toArray(buff), null, false, null, out);
+					for (idx = 0; idx < lookupCount; idx ++) {
+						if (Path.match(currentPath, Path.instance(currName), lookupPaths.get(idx)) == 2) {
+							matched = true;
+							action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.getText(), out);
+						}
+					}
+					if (!matched) action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, null, out);
 					break;
 				// case FIELD_NAME:
 				// 	break;
 				// case NOT_AVAILABLE:
 				// 	break;
 				default:
-				// 	break;
 			}
 			if (!found && matched) found = true; // remember a lookup has been matched
-
 			token = parser.nextToken();
 		}
 	}

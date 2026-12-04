@@ -75,9 +75,27 @@ class JavaEgsTests {
 		};
 		int idx = 0;
 		for (boolean[] f : tt) {
-			System.out.printf(" %5b %5b -> %d\n", f[0], f[1], _iftest(f[0], f[1]));
+			System.out.printf("%d: %5b %5b -> %d\n", idx, f[0], f[1], _iftest(f[0], f[1]));
 			idx ++;
 		}
+	}
+
+	@Test 
+	public void loopTest() throws Exception {
+		int i, j, k, cnt = 0;
+
+		for (i = 0; i < 10; i ++);
+
+		for (j = 0; j < 10; j ++) {
+			if (cnt >= 4) break;
+			cnt ++;
+		}
+
+		for (k = 0; k < 10; k ++) {
+			if (k >= 4) break;
+		}
+
+		System.out.printf("I: %d; J: %d; K: %d\n", i, j, k);
 	}
 
 	private static final int matchArrayKey(String name, String path) {
@@ -233,6 +251,77 @@ class JavaEgsTests {
 			System.out.printf("%5s = %d\n", key, map.get(key));
 		}
 	}
+	
+	@Test 
+	public void buildPathTest() throws Exception {
+		Stack<JsonProcessor.Path> stack = new Stack<>();
+		stack.push(JsonProcessor.Path.instance("you"));
+		stack.push(JsonProcessor.Path.instance("are"));
+		stack.push(JsonProcessor.Path.instance("how", 2));
+		stack.push(JsonProcessor.Path.instance("there"));
+		stack.push(JsonProcessor.Path.instance("hello"));
+		System.out.println(JsonProcessor.Path.path(stack));
+	}
+
+	@Test 
+	public void toArrayTest() throws Exception {
+		Stack<JsonProcessor.Path> stack = new Stack<>();
+		stack.push(JsonProcessor.Path.instance("you"));
+		stack.push(JsonProcessor.Path.instance("are"));
+		stack.push(JsonProcessor.Path.instance("how", 2));
+		stack.push(JsonProcessor.Path.instance("there"));
+		stack.push(JsonProcessor.Path.instance("hello"));
+		String[] buff = JsonProcessor.Path.toArray(stack);
+		List<String> list = new ArrayList<>();
+		for (String buf : buff) {
+			list.add(buf);
+		}
+		System.out.println(list);
+	}
+
+	@Test
+	public void parsePathTest() throws Exception {
+		String[] paths = {"hello", "hello[", "hell[]", "hello[]", "helloo[]", "hello]", "hello[49]", "hello[X]", null};
+		int cnt = 0;
+		JsonProcessor.Path p;
+		for (String path : paths) {
+			switch (cnt) {
+				case 1:
+				case 5:
+				case 7:
+					assertThrows(RuntimeException.class, () -> JsonProcessor.Path.parse(path));
+					break;
+				default:
+					p = JsonProcessor.Path.parse(path);
+					switch (cnt) {
+						case 0:
+							assertEquals("hello", p.name());
+							assertEquals(-2, p.index());
+							break;
+						case 2:
+							assertEquals("hell", p.name());
+							assertEquals(-1, p.index());
+							break;
+						case 3:
+							assertEquals("hello", p.name());
+							assertEquals(-1, p.index());
+							break;
+						case 4:
+							assertEquals("helloo", p.name());
+							assertEquals(-1, p.index());
+							break;
+						case 6:
+							assertEquals("hello", p.name());
+							assertEquals(49, p.index());
+							break;
+						case 8:
+							assertNull(p);
+							break;
+					}
+			}
+			cnt ++;
+		}
+	}
 
 	private static final String JSON =
 		"{\r\n" + //
@@ -298,12 +387,31 @@ class JavaEgsTests {
 		"      ]\r\n" + //
 		"    },\r\n" + //
 		"    \"branch4\": {\r\n" + //
-    "      \"leaf40\": [\r\n" + //
-    "        [\"0,0\", \"0,1\", \"0,2\"],\r\n" + //
-    "        [\"1,0\", \"1,1\", \"1,2\"],\r\n" + //
-    "        [\"2,0\", \"2,1\", \"2,2\"]\r\n" + //
-    "      ]\r\n" + //
-    "    }\r\n" + //
+		"      \"leaf40\": [\r\n" + //
+		"        [\"0,0\", \"0,1\", \"0,2\"],\r\n" + //
+		"        [\"1,0\", \"1,1\", \"1,2\"],\r\n" + //
+		"        [\"2,0\", \"2,1\", \"2,2\"]\r\n" + //
+		"      ]\r\n" + //
+		"    },\r\n" + //
+		"    \"branch5\": {\r\n" + //
+		"      \"leaf50\": [\r\n" + //
+		"        [\r\n" + //
+		"          {\"r\": 0, \"c\": 0, \"p\": \"duck\"},\r\n" + //
+		"          {\"r\": 0, \"c\": 1, \"p\": \"haan\"},\r\n" + //
+		"          {\"r\": 0, \"c\": 2, \"p\": \"yum\"}\r\n" + //
+		"        ],\r\n" + //
+		"        [\r\n" + //
+		"          {\"r\": 1, \"c\": 0, \"p\": \"cha\"},\r\n" + //
+		"          {\"r\": 1, \"c\": 1, \"p\": \"?\"},\r\n" + //
+		"          {\"r\": 1, \"c\": 2, \"p\": \"yat\"}\r\n" + //
+		"        ],\r\n" + //
+		"        [\r\n" + //
+		"          {\"r\": 2, \"c\": 0, \"p\": \"ding\"},\r\n" + //
+		"          {\"r\": 2, \"c\": 1, \"p\": \"yat\"},\r\n" + //
+		"          {\"r\": 2, \"c\": 2, \"p\": \"ding\"}\r\n" + //
+		"        ]\r\n" + //
+		"      ]\r\n" + //
+		"    }\r\n" + //
 		"  },\r\n" + //
 		"  \"keys\": [\r\n" + //
 		"    \"id\", \"name\", \"scope\"\r\n" + //
@@ -409,7 +517,7 @@ class JavaEgsTests {
 		"  ],\r\n" + //
 		"  \"_scope\": \"environment\",\r\n" + //
 		"  \"_at\": \"2025-09-17T03:49:12.773Z\",\r\n" + //
-		"  \"_using\": \"Postman/0.4.1\"\r\n" + //
+		"  \"_using\": \"Postman/10.1.2\"\r\n" + //
 		"}";
 
 	@Test
@@ -420,7 +528,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					result.add((String) val);
 					assertEquals("Nice", val);
@@ -440,7 +548,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, false,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					result.add((String) val);
 					assertEquals("Nice", val);
@@ -461,7 +569,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					result.add(node.toString());
@@ -484,7 +592,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, false,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					result.add(node.toString());
@@ -507,7 +615,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					result.add(node.toString());
@@ -530,7 +638,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, false,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					result.add(node.toString());
@@ -554,7 +662,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					result.add((String) val);
 					assertNotEquals(-1, idx);
@@ -575,7 +683,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, false,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					result.add((String) val);
 					assertNotEquals(-1, idx);
@@ -595,7 +703,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					result.add(node.toString());
@@ -618,7 +726,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, false,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					result.add(node.toString());
@@ -648,7 +756,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					assertTrue(node.isObject());
@@ -677,7 +785,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, false,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					assertTrue(node.isObject());
@@ -699,7 +807,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					result.add(node.toString());
@@ -722,7 +830,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, false,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
 					result.add(node.toString());
@@ -744,7 +852,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					result.add((String) val);
 					assertEquals("here!!!", val);
@@ -764,7 +872,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, false,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					result.add((String) val);
 					assertEquals("here!!!", val);
@@ -787,7 +895,7 @@ class JavaEgsTests {
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, true,
-			(idx, seq, token, key, curr, look, found, val, out) -> {
+			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					if (idx == 0) result.add(key);
 					switch (seq) {
@@ -823,126 +931,6 @@ class JavaEgsTests {
 		assertEquals(5, result.size());
 	}
 
-	// @Test
-	// public void parseTest() throws Exception {
-	// 	JsonFactory factory = new MappingJsonFactory();
-	// 	JsonParser parser = factory.createParser(JSON);
-	// 	String[][] lookups = {
-	// 		{"values[]", "config", "hosts[]", "struc", "value2", "msg"},
-	// 		{"values[]", "config", "hosts[]", "struc", "value1"},
-	// 		{"values[]", "config", "hosts[]", "struc", "value3"},
-	// 		{"values[]", "config", "hosts[]", "struc", "value4"}
-	// 	};
-	// 	// String[][] lookups = {{"values[]", "config", "hosts[]", "struc", "value2", "msg"}};
-	// 	// String[][] lookups = {
-	// 	// 	{"values[]", "config", "hosts[]", "struc", "value2", "msg"},
-	// 	// 	{"values[]", "config", "hosts[]", "struc", "value1"},
-	// 	// 	{"tree", "branch1", "branch10", "branch101", "leaf1013"},
-	// 	// 	{"values[]", "config", "hosts[]", "struc", "value0"}
-	// 	// };
-	// 	ArrayList<String> result = new ArrayList<>();
-	// 	JsonProcessor.process(
-	// 		parser, null, lookups, false,
-	// 		(idx, seq, token, key, curr, look, found, val, out) -> {
-	// 			StringBuilder path = new StringBuilder(JavaEgs.ROOT);
-	// 			if (curr.length > 0)
-	// 				path.append(JavaEgs.COLON).append(curr[0]);
-	// 			for (int i = 1; i < curr.length; i ++)
-	// 				path.append(JavaEgs.PERIOD).append(curr[i]);
-
-	// 			String find = JavaEgs.EMPTY;
-	// 			if (found) {
-	// 				assertArrayEquals(look, curr);
-	// 				assertNotEquals(-1, idx);
-	// 				assertNotEquals(-1, seq);
-	// 				if (idx == 0) result.add(key);
-	// 				find = String.format(JavaEgs.FOUND, seq, idx);
-	// 				path.append(JavaEgs.COLON).append(key);
-	// 			} else if (key != null && token != JsonToken.START_OBJECT && token != JsonToken.START_ARRAY) {
-	// 				path.append(JavaEgs.COLON).append(key);
-	// 			}
-
-	// 			if (val != null) {
-	// 				System.out.printf("%-9s %-21s %-49s (\"%s\")%s%n", key == null ? "<null>" : key, token, path, val, find);
-	// 			} else {
-	// 				System.out.printf("%-9s %-21s %-49s%s%n", key == null ? "<null>" : key, token, path, find);
-	// 			}
-	// 		}
-	// 	);
-	// 	assertTrue(result.size() > 0);
-	// }
-
-	@Test
-	public void parsePathTest() throws Exception {
-		String[] paths = {"hello", "hello[", "hell[]", "hello[]", "helloo[]", "hello]", "hello[49]", "hello[X]", null};
-		int cnt = 0;
-		JsonProcessorNew.Path p;
-		for (String path : paths) {
-			switch (cnt) {
-				case 1:
-				case 5:
-				case 7:
-					assertThrows(RuntimeException.class, () -> JsonProcessorNew.Path.parse(path));
-					break;
-				default:
-					p = JsonProcessorNew.Path.parse(path);
-					switch (cnt) {
-						case 0:
-							assertEquals("hello", p.name());
-							assertEquals(-2, p.index());
-							break;
-						case 2:
-							assertEquals("hell", p.name());
-							assertEquals(-1, p.index());
-							break;
-						case 3:
-							assertEquals("hello", p.name());
-							assertEquals(-1, p.index());
-							break;
-						case 4:
-							assertEquals("helloo", p.name());
-							assertEquals(-1, p.index());
-							break;
-						case 6:
-							assertEquals("hello", p.name());
-							assertEquals(49, p.index());
-							break;
-						case 8:
-							assertNull(p);
-							break;
-					}
-			}
-			cnt ++;
-		}
-	}
-
-	@Test 
-	public void buildPathTest() throws Exception {
-		Stack<JsonProcessorNew.Path> stack = new Stack<>();
-		stack.push(JsonProcessorNew.Path.instance("you"));
-		stack.push(JsonProcessorNew.Path.instance("are"));
-		stack.push(JsonProcessorNew.Path.instance("how", 2));
-		stack.push(JsonProcessorNew.Path.instance("there"));
-		stack.push(JsonProcessorNew.Path.instance("hello"));
-		System.out.println(JsonProcessorNew.Path.path(stack));
-	}
-
-	@Test 
-	public void toArrayTest() throws Exception {
-		Stack<JsonProcessorNew.Path> stack = new Stack<>();
-		stack.push(JsonProcessorNew.Path.instance("you"));
-		stack.push(JsonProcessorNew.Path.instance("are"));
-		stack.push(JsonProcessorNew.Path.instance("how", 2));
-		stack.push(JsonProcessorNew.Path.instance("there"));
-		stack.push(JsonProcessorNew.Path.instance("hello"));
-		String[] buff = JsonProcessorNew.Path.toArray(stack);
-		List<String> list = new ArrayList<>();
-		for (String buf : buff) {
-			list.add(buf);
-		}
-		System.out.println(list);
-	}
-
 	@Test
 	public void parseTest() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
@@ -953,13 +941,25 @@ class JavaEgsTests {
 		// 	{"values[]", "config", "hosts[]", "struc", "value3"},
 		// 	{"values[]", "config", "hosts[]", "struc", "value4"}
 		// };
+		// String[][] lookups = {{"values[]", "config", "hosts[]", "struc", "value2", "msg"}};
+		// String[][] lookups = {
+		// 	{"values[]", "config", "hosts[]", "struc", "value2", "msg"},
+		// 	{"values[]", "config", "hosts[]", "struc", "value1"},
+		// 	{"tree", "branch1", "branch10", "branch101", "leaf1013"},
+		// 	{"values[]", "config", "hosts[]", "struc", "value0"}
+		// };
+		// String[][] lookups = {
+		// 	{"tree", "branch0", "branch01", "leaf013"},
+		// 	{"tree", "branch1", "branch10", "branch101", "leaf1013"},
+		// 	{"tree", "branch2"}
+		// };
 		String[][] lookups = {
-			{"tree", "branch0", "branch01", "leaf013"},
-			{"tree", "branch1", "branch10", "branch101", "leaf1013"},
-			{"tree", "branch2"}
+			{"tree", "branch3", "leaf30[2]"},
+			{"values[]", "config", "hosts[1]", "id"},
+			{"values[]", "config", "hosts[1]", "struc", "value2"}
 		};
 		ArrayList<String> result = new ArrayList<>();
-		JsonProcessorNew.process(
+		JsonProcessor.process(
 			parser, null, lookups, false,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				StringBuilder path = new StringBuilder(JavaEgs.ROOT);
@@ -970,8 +970,8 @@ class JavaEgsTests {
 
 				String find = JavaEgs.EMPTY;
 				if (found) {
-					// assertNotEquals(-1, idx);
-					// assertNotEquals(-1, seq);
+					assertNotEquals(-1, idx);
+					assertNotEquals(-1, seq);
 					if (idx == 0) result.add(key);
 					find = String.format(JavaEgs.FOUND, seq, idx);
 					path.append(JavaEgs.COLON).append(key);
@@ -980,12 +980,12 @@ class JavaEgsTests {
 				}
 
 				if (val != null) {
-					System.out.printf("%-9s %-21s %-56s (\"%s\")%s%n", key == null ? "<null>" : key, token, path, val, find);
+					System.out.printf("%-9s %-21s %-49s (\"%s\")%s%n", key == null ? "<null>" : key, token, path, val, find);
 				} else {
-					System.out.printf("%-9s %-21s %-56s%s%n", key == null ? "<null>" : key, token, path, find);
+					System.out.printf("%-9s %-21s %-49s%s%n", key == null ? "<null>" : key, token, path, find);
 				}
 			}
 		);
-		// assertTrue(result.size() > 0);
+		assertTrue(result.size() > 0);
 	}
 }
