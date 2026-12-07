@@ -178,7 +178,7 @@ class JavaEgsTests {
 		stack.push(JsonProcessor.Path.instance("how", 2));
 		stack.push(JsonProcessor.Path.instance("there", 3, 5));
 		stack.push(JsonProcessor.Path.instance("hello"));
-		System.out.println(JsonProcessor.Path.path(stack));
+		System.out.println(JsonProcessor.Path.path(stack, false));
 	}
 
 	@Test 
@@ -311,9 +311,9 @@ class JavaEgsTests {
 		"    },\r\n" + //
 		"    \"branch4\": {\r\n" + //
 		"      \"leaf40\": [\r\n" + //
-		"        [\"0,0\", \"0,1\", \"0,2\"],\r\n" + //
-		"        [\"1,0\", \"1,1\", \"1,2\"],\r\n" + //
-		"        [\"2,0\", \"2,1\", \"2,2\"]\r\n" + //
+		"        [\"0|0\", \"0|1\", \"0|2\"],\r\n" + //
+		"        [\"1|0\", \"1|1\", \"1|2\"],\r\n" + //
+		"        [\"2|0\", \"2|1\", \"2|2\"]\r\n" + //
 		"      ]\r\n" + //
 		"    },\r\n" + //
 		"    \"branch5\": {\r\n" + //
@@ -444,7 +444,7 @@ class JavaEgsTests {
 		"}";
 
 	@Test
-	public void parseTest1a() throws Exception {
+	public void parseTest01a() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch1", "branch11", "leaf110"}};
@@ -464,7 +464,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest1b() throws Exception {
+	public void parseTest01b() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch1", "branch11", "leaf110"}};
@@ -484,7 +484,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest2a() throws Exception {
+	public void parseTest02a() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"keys[]"}};
@@ -507,7 +507,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest2b() throws Exception {
+	public void parseTest02b() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"keys[]"}};
@@ -530,7 +530,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest3a() throws Exception {
+	public void parseTest03a() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch1", "branch10"}};
@@ -553,7 +553,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest3b() throws Exception {
+	public void parseTest03b() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch1", "branch10"}};
@@ -576,7 +576,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest4a() throws Exception {
+	public void parseTest04a() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch3", "leaf30[]", "msg"}};
@@ -597,7 +597,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest4b() throws Exception {
+	public void parseTest04b() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch3", "leaf30[]", "msg"}};
@@ -618,7 +618,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest5a() throws Exception {
+	public void parseTest05a() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch3", "leaf30[]"}};
@@ -641,7 +641,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest5b() throws Exception {
+	public void parseTest05b() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch3", "leaf30[]"}};
@@ -664,7 +664,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest6a() throws Exception {
+	public void parseTest06a() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"values[]", "config", "hosts[]", "struc", "value2"}};
@@ -693,7 +693,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest6b() throws Exception {
+	public void parseTest06b() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"values[]", "config", "hosts[]", "struc", "value2"}};
@@ -722,7 +722,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest7a() throws Exception {
+	public void parseTest07a() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch3", "leaf31[]"}};
@@ -745,7 +745,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest7b() throws Exception {
+	public void parseTest07b() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch3", "leaf31[]"}};
@@ -768,7 +768,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest8a() throws Exception {
+	public void parseTest08a() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"values[]", "note"}};
@@ -788,7 +788,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest8b() throws Exception {
+	public void parseTest08b() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"values[]", "note"}};
@@ -808,7 +808,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest9() throws Exception {
+	public void parseTest09() throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {
@@ -876,10 +876,14 @@ class JavaEgsTests {
 		// 	{"tree", "branch1", "branch10", "branch101", "leaf1013"},
 		// 	{"tree", "branch2"}
 		// };
+		// String[][] lookups = {
+		// 	{"tree", "branch3", "leaf30[2]"},
+		// 	{"values[]", "config", "hosts[1]", "id"},
+		// 	{"values[]", "config", "hosts[1]", "struc", "value2"}
+		// };
 		String[][] lookups = {
-			{"tree", "branch3", "leaf30[2]"},
-			{"values[]", "config", "hosts[1]", "id"},
-			{"values[]", "config", "hosts[1]", "struc", "value2"}
+			{"tree", "branch4", "leaf40[1][2]"},
+			{"tree", "branch5", "leaf50[1][1].p"}
 		};
 		ArrayList<String> result = new ArrayList<>();
 		JsonProcessor.process(

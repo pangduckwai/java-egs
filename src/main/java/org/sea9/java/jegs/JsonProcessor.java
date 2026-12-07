@@ -10,8 +10,10 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Stack;
 
 import com.fasterxml.jackson.core.JsonFactory;
@@ -20,9 +22,6 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.MappingJsonFactory;
 
-/**
- * Process JSON data using the JsonParser from com.fasterxml.jackson.
- */
 public class JsonProcessor {
 	/**
 	 * Runtime config for the JsonProcessor, parsed from command-line arguments.
@@ -213,13 +212,19 @@ public class JsonProcessor {
 		/**
 		 * Increment the array index of the latest level.
 		 */
-		public int nextIndex() {
-			int len = i.length - 1;
-			if (len < 0) {
-				throw new RuntimeException(String.format(ERR_INVALID_PATH, n, Integer.toString(len)));
+		public int nextIndex(int lvl) {
+			if (i.length <= 0) {
+				return -2;
+			// } else if (lvl < 0) {
+			// 	return -1;
+			} else if (lvl < 0 || lvl >= i.length) {
+				throw new RuntimeException(String.format(ERR_INVALID_PATH, n, Integer.toString(lvl)));
 			}
-			i[len] ++;
-			return i[len];
+			i[lvl] ++;
+			for (int j = lvl + 1; j < i.length; j ++) {
+				i[j] = -1;
+			}
+			return i[lvl];
 		}
 
 		/**
@@ -339,12 +344,12 @@ public class JsonProcessor {
 			throw new RuntimeException(String.format(ERR_PATH_FORMAT, str));
 		}
 
-		public static final String path(Collection<Path> coll) {
+		public static final String path(Collection<Path> coll, boolean name) {
 			if (coll.size() < 1) return JavaEgs.EMPTY;
 			Iterator<Path> itr = coll.iterator();
-			StringBuilder sb = new StringBuilder(itr.next().toString());
+			StringBuilder sb = new StringBuilder(name ? itr.next().name() : itr.next().toString());
 			for (; itr.hasNext();) {
-				sb.append(JavaEgs.PERIOD).append(itr.next());
+				sb.append(JavaEgs.PERIOD).append(name ? itr.next().name() : itr.next().toString());
 			}
 			return sb.toString();
 		}
@@ -451,22 +456,24 @@ public class JsonProcessor {
 		}
 
 		Stack<Path> currentPath = new Stack<>();
-
-		int seq = 0; // 'seq' - sequence num of matched results
+		Map<String, Integer> arrayLevel = new HashMap<>();
+		int seq = 0, currArrayIdx; // sequence num of matched results
 		boolean found = false; // flag to indicate at least a match has been found in one of the previous JSON node
-		String currName;
+		String currName, currArrayPath;
 		Path currPath;
 
 		while (token != null) {
 			boolean ontrack = false; // 'ontrack' means the current node is in one of the search path, but not reached the lookup target yet
 			boolean matched = false; // 'matched' means at least 1 lookup path matched by the current node
 			currName = parser.currentName(); // The method getCurrentName() from the type JsonParser is deprecated
+			currArrayPath = Path.path(currentPath, true);
+			currArrayIdx = arrayLevel.get(currArrayPath) == null ? -1 : arrayLevel.get(currArrayPath);
 
 			switch (token) {
 				case START_OBJECT:
 					if (currName == null) { // current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) { // not the root, it is one of the array items of type object
-							currentPath.peek().nextIndex(); // record the array index of this item
+							currentPath.peek().nextIndex(currArrayIdx); // record the array index of this item
 						}
 						for (idx = 0; idx < lookupCount; idx ++) {
 							switch (Path.match(currentPath, null, lookupPaths.get(idx))) {
@@ -523,11 +530,16 @@ public class JsonProcessor {
 						seq ++;
 						found = false;
 					}
+					action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, null, out); // TODO TEMP - to be removed
 					break;
 				case START_ARRAY:
 					if (currName == null) {  // current token is null, means either the current node is the root, or is one of the array items of type array.
-						if (!currentPath.empty()) { // not the root, it is one of the array items of type array
-							currentPath.peek().nextLevel();
+						if (!currentPath.empty()) {
+							if (currentPath.peek().index().length - 1 <= currArrayIdx) { // not the root, it is one of the array items of type array
+								currentPath.peek().nextLevel();
+							}
+							arrayLevel.merge(currArrayPath, 0, (a, b) -> a + 1);
+							currentPath.peek().nextIndex(currArrayIdx);
 						}
 					} else if (lookupCount > 0) {
 						currPath = Path.instance(currName, -1);
@@ -547,6 +559,7 @@ public class JsonProcessor {
 						} else {
 							if (ontrack || !skip) {
 								currentPath.push(currPath);
+								arrayLevel.put(Path.path(currentPath, true), 0);
 							} else {
 								parser.skipChildren();
 							}
@@ -555,22 +568,31 @@ public class JsonProcessor {
 						currentPath.push(Path.instance(currName, -1));
 					}
 					action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, null, out);
+					//action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, String.format("a '%s' - LEVEL: %d; LENGTH: %d", Path.path(currentPath, true), arrayLevel.get(Path.path(currentPath, true)), currentPath.peek().index().length), out); // TODO - to be removed
 					break;
 				case END_ARRAY:
-					if (currName != null && !currentPath.empty()) {
-						currPath = currentPath.peek();
-						if (!currPath.name().equals(currName)) {
-							throw new RuntimeException(String.format(ERR_INVALID_PATH, currPath.name(), currName));
+					if (currName != null) {
+						if (!currentPath.empty()) {
+							currPath = currentPath.peek();
+							if (!currPath.name().equals(currName)) {
+								throw new RuntimeException(String.format(ERR_INVALID_PATH, currPath.name(), currName));
+							}
+							currentPath.pop();
 						}
-						currentPath.pop();
+					} else {
+						currArrayPath = Path.path(currentPath, true);
+						if (arrayLevel.containsKey(currArrayPath)) {
+							arrayLevel.merge(currArrayPath, 0, (a, b) -> a - 1);
+						}
 					}
+					action.exec(-1, -1, token, currName, Path.toArray(currentPath), false, null, out); // TODO TEMP - to be removed
 					break;
 				case VALUE_STRING:
 					if (currName == null) {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().nextIndex();
+							currentPath.peek().nextIndex(currArrayIdx);
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -587,7 +609,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().nextIndex();
+							currentPath.peek().nextIndex(currArrayIdx);
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -603,7 +625,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().nextIndex();
+							currentPath.peek().nextIndex(currArrayIdx);
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -619,7 +641,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().nextIndex();
+							currentPath.peek().nextIndex(currArrayIdx);
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -635,7 +657,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().nextIndex();
+							currentPath.peek().nextIndex(currArrayIdx);
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
@@ -651,7 +673,7 @@ public class JsonProcessor {
 						// current token is null, means either the current node is the root, or is one of the array items of type object.
 						if (!currentPath.empty()) {
 							// not the root, it is one of the array items of type object
-							currentPath.peek().nextIndex();
+							currentPath.peek().nextIndex(currArrayIdx);
 						}
 					}
 					for (idx = 0; idx < lookupCount; idx ++) {
