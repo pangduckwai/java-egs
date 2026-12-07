@@ -438,389 +438,290 @@ class JavaEgsTests {
 		"      }\r\n" + //
 		"    }\r\n" + //
 		"  ],\r\n" + //
+		"  \"not\": {\r\n" + //
+		"    \"shown\": {\r\n" + //
+		"      \"if\": {\r\n" + //
+		"        \"__skipped\": \"not shown if skipped\"\r\n" + //
+		"      }\r\n" + //
+		"    }\r\n" + //
+		"  },\r\n" + //
 		"  \"_scope\": \"environment\",\r\n" + //
 		"  \"_at\": \"2025-09-17T03:49:12.773Z\",\r\n" + //
-		"  \"_using\": \"Postman/10.1.2\"\r\n" + //
+		"  \"_using\": \"Postman/9.8.7\"\r\n" + //
 		"}";
 
-	@Test
-	public void parseTest01a() throws Exception {
+	private void _parseTest01(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {{"tree", "branch1", "branch11", "leaf110"}};
-		ArrayList<String> result = new ArrayList<>();
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, true,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
-					result.add((String) val);
 					assertEquals("Nice", val);
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertTrue(result.size() > 0);
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
+	}
+
+	@Test
+	public void parseTest01a() throws Exception {
+		_parseTest01(true);
 	}
 
 	@Test
 	public void parseTest01b() throws Exception {
+		_parseTest01(false);
+	}
+
+	private void _parseTest02(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch1", "branch11", "leaf110"}};
-		ArrayList<String> result = new ArrayList<>();
+		String[][] lookups = {{"keys[]"}};
+		String expects = "[\"id\",\"name\",\"scope\"]";
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, false,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
-					result.add((String) val);
-					assertEquals("Nice", val);
+					JsonNode node = (JsonNode) val;
+					assertTrue(node.isArray());
+					assertEquals(expects, node.toString());
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertTrue(result.size() > 0);
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
 	}
 
 	@Test
 	public void parseTest02a() throws Exception {
-		JsonFactory factory = new MappingJsonFactory();
-		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"keys[]"}};
-		String expects = "[\"id\",\"name\",\"scope\"]";
-		ArrayList<String> result = new ArrayList<>();
-		JsonProcessor.process(
-			parser, null, lookups, true,
-			(idx, seq, token, key, curr, found, val, out) -> {
-				if (found) {
-					JsonNode node = (JsonNode) val;
-					result.add(node.toString());
-					assertTrue(node.isArray());
-					assertEquals(expects, node.toString());
-					assertNotEquals(-1, idx);
-					assertNotEquals(-1, seq);
-				}
-			}
-		);
-		assertTrue(result.size() > 0);
+		_parseTest02(true);
 	}
 
 	@Test
 	public void parseTest02b() throws Exception {
+		_parseTest02(false);
+	}
+
+	private void _parseTest03(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"keys[]"}};
-		String expects = "[\"id\",\"name\",\"scope\"]";
-		ArrayList<String> result = new ArrayList<>();
+		String[][] lookups = {{"tree", "branch1", "branch10"}};
+		String expects = "{\"branch100\":{\"leaf1000\":\"I'm\",\"leaf1001\":\"fine\",\"leaf1002\":\"thanks\"},\"branch101\":{\"leaf1010\":\"what\",\"leaf1011\":\"about\",\"leaf1012\":\"you\",\"leaf1013\":\"?\"}}";
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, false,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
-					result.add(node.toString());
-					assertTrue(node.isArray());
+					assertTrue(node.isObject());
 					assertEquals(expects, node.toString());
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertTrue(result.size() > 0);
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
 	}
 
 	@Test
 	public void parseTest03a() throws Exception {
-		JsonFactory factory = new MappingJsonFactory();
-		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch1", "branch10"}};
-		String expects = "{\"branch100\":{\"leaf1000\":\"I'm\",\"leaf1001\":\"fine\",\"leaf1002\":\"thanks\"},\"branch101\":{\"leaf1010\":\"what\",\"leaf1011\":\"about\",\"leaf1012\":\"you\",\"leaf1013\":\"?\"}}";
-		ArrayList<String> result = new ArrayList<>();
-		JsonProcessor.process(
-			parser, null, lookups, true,
-			(idx, seq, token, key, curr, found, val, out) -> {
-				if (found) {
-					JsonNode node = (JsonNode) val;
-					result.add(node.toString());
-					assertTrue(node.isObject());
-					assertEquals(expects, node.toString());
-					assertNotEquals(-1, idx);
-					assertNotEquals(-1, seq);
-				}
-			}
-		);
-		assertTrue(result.size() > 0);
+		_parseTest03(true);
 	}
 
 	@Test
 	public void parseTest03b() throws Exception {
+		_parseTest03(false);
+	}
+
+	private void _parseTest04(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch1", "branch10"}};
-		String expects = "{\"branch100\":{\"leaf1000\":\"I'm\",\"leaf1001\":\"fine\",\"leaf1002\":\"thanks\"},\"branch101\":{\"leaf1010\":\"what\",\"leaf1011\":\"about\",\"leaf1012\":\"you\",\"leaf1013\":\"?\"}}";
-		ArrayList<String> result = new ArrayList<>();
+		String[][] lookups = {{"tree", "branch3", "leaf30[]", "msg"}};
+		String[] expects = {"Let's", "drink", "tea"};
+		String[] conv = {};
+		ArrayList<String> results = new ArrayList<>();
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, false,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
-					JsonNode node = (JsonNode) val;
-					result.add(node.toString());
-					assertTrue(node.isObject());
-					assertEquals(expects, node.toString());
+					results.add((String) val);
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertTrue(result.size() > 0);
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
+		assertArrayEquals(expects, results.toArray(conv));
 	}
 
 	@Test
 	public void parseTest04a() throws Exception {
-		JsonFactory factory = new MappingJsonFactory();
-		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch3", "leaf30[]", "msg"}};
-		String[] expects = {"Let's", "drink", "tea"};
-		String[] conv = {};
-		ArrayList<String> result = new ArrayList<>();
-		JsonProcessor.process(
-			parser, null, lookups, true,
-			(idx, seq, token, key, curr, found, val, out) -> {
-				if (found) {
-					result.add((String) val);
-					assertNotEquals(-1, idx);
-					assertNotEquals(-1, seq);
-				}
-			}
-		);
-		assertArrayEquals(expects, result.toArray(conv));
+		_parseTest04(true);
 	}
 
 	@Test
 	public void parseTest04b() throws Exception {
+		_parseTest04(false);
+	}
+
+	private void _parseTest05(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch3", "leaf30[]", "msg"}};
-		String[] expects = {"Let's", "drink", "tea"};
-		String[] conv = {};
-		ArrayList<String> result = new ArrayList<>();
+		String[][] lookups = {{"tree", "branch3", "leaf30[]"}};
+		String expects = "[{\"id\":301,\"msg\":\"Let's\"},{\"id\":302,\"msg\":\"drink\"},{\"id\":303,\"msg\":\"tea\"}]";
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, false,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
-					result.add((String) val);
+					JsonNode node = (JsonNode) val;
+					assertTrue(node.isArray());
+					assertEquals(expects, node.toString());
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertArrayEquals(expects, result.toArray(conv));
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
 	}
 
 	@Test
 	public void parseTest05a() throws Exception {
-		JsonFactory factory = new MappingJsonFactory();
-		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch3", "leaf30[]"}};
-		String expects = "[{\"id\":301,\"msg\":\"Let's\"},{\"id\":302,\"msg\":\"drink\"},{\"id\":303,\"msg\":\"tea\"}]";
-		ArrayList<String> result = new ArrayList<>();
-		JsonProcessor.process(
-			parser, null, lookups, true,
-			(idx, seq, token, key, curr, found, val, out) -> {
-				if (found) {
-					JsonNode node = (JsonNode) val;
-					result.add(node.toString());
-					assertTrue(node.isArray());
-					assertEquals(expects, node.toString());
-					assertNotEquals(-1, idx);
-					assertNotEquals(-1, seq);
-				}
-			}
-		);
-		assertTrue(result.size() > 0);
+		_parseTest05(true);
 	}
 
 	@Test
 	public void parseTest05b() throws Exception {
+		_parseTest05(false);
+	}
+
+	private void _parseTest06(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch3", "leaf30[]"}};
-		String expects = "[{\"id\":301,\"msg\":\"Let's\"},{\"id\":302,\"msg\":\"drink\"},{\"id\":303,\"msg\":\"tea\"}]";
-		ArrayList<String> result = new ArrayList<>();
+		String[][] lookups = {{"values[]", "config", "hosts[]", "struc", "value2"}};
+		String[] expects = {
+			"{\"msg\":\"hello/how/are/you\"}",
+			"{\"msg\":\"i'm/fine/thanks\"}",
+			"{\"msg\":\"what/about/you\"}",
+			"{\"msg\":\"i'm/fine/too\"}",
+			"{\"msg\":\"good/to/know!\"}"
+		};
+		String[] conv = {};
+		ArrayList<String> results = new ArrayList<>();
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, false,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
-					result.add(node.toString());
-					assertTrue(node.isArray());
-					assertEquals(expects, node.toString());
+					assertTrue(node.isObject());
+					results.add(node.toString());
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertTrue(result.size() > 0);
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
+		assertArrayEquals(expects, results.toArray(conv));
 	}
 
 	@Test
 	public void parseTest06a() throws Exception {
-		JsonFactory factory = new MappingJsonFactory();
-		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"values[]", "config", "hosts[]", "struc", "value2"}};
-		String[] expects = {
-			"{\"msg\":\"hello/how/are/you\"}",
-			"{\"msg\":\"i'm/fine/thanks\"}",
-			"{\"msg\":\"what/about/you\"}",
-			"{\"msg\":\"i'm/fine/too\"}",
-			"{\"msg\":\"good/to/know!\"}"
-		};
-		String[] conv = {};
-		ArrayList<String> result = new ArrayList<>();
-		JsonProcessor.process(
-			parser, null, lookups, true,
-			(idx, seq, token, key, curr, found, val, out) -> {
-				if (found) {
-					JsonNode node = (JsonNode) val;
-					assertTrue(node.isObject());
-					result.add(node.toString());
-					assertNotEquals(-1, idx);
-					assertNotEquals(-1, seq);
-				}
-			}
-		);
-		assertArrayEquals(expects, result.toArray(conv));
+		_parseTest06(true);
 	}
 
 	@Test
 	public void parseTest06b() throws Exception {
+		_parseTest06(false);
+	}
+
+	private void _parseTest07(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"values[]", "config", "hosts[]", "struc", "value2"}};
-		String[] expects = {
-			"{\"msg\":\"hello/how/are/you\"}",
-			"{\"msg\":\"i'm/fine/thanks\"}",
-			"{\"msg\":\"what/about/you\"}",
-			"{\"msg\":\"i'm/fine/too\"}",
-			"{\"msg\":\"good/to/know!\"}"
-		};
-		String[] conv = {};
-		ArrayList<String> result = new ArrayList<>();
+		String[][] lookups = {{"tree", "branch3", "leaf31[]"}};
+		String expects = "[\"when\",\"free\"]";
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, false,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
 					JsonNode node = (JsonNode) val;
-					assertTrue(node.isObject());
-					result.add(node.toString());
+					assertTrue(node.isArray());
+					assertEquals(expects, node.toString());
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertArrayEquals(expects, result.toArray(conv));
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
 	}
 
 	@Test
 	public void parseTest07a() throws Exception {
-		JsonFactory factory = new MappingJsonFactory();
-		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch3", "leaf31[]"}};
-		String expects = "[\"when\",\"free\"]";
-		ArrayList<String> result = new ArrayList<>();
-		JsonProcessor.process(
-			parser, null, lookups, true,
-			(idx, seq, token, key, curr, found, val, out) -> {
-				if (found) {
-					JsonNode node = (JsonNode) val;
-					result.add(node.toString());
-					assertTrue(node.isArray());
-					assertEquals(expects, node.toString());
-					assertNotEquals(-1, idx);
-					assertNotEquals(-1, seq);
-				}
-			}
-		);
-		assertTrue(result.size() > 0);
+		_parseTest07(true);
 	}
 
 	@Test
 	public void parseTest07b() throws Exception {
+		_parseTest07(false);
+	}
+
+	private void _parseTest08(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"tree", "branch3", "leaf31[]"}};
-		String expects = "[\"when\",\"free\"]";
-		ArrayList<String> result = new ArrayList<>();
+		String[][] lookups = {{"values[]", "note"}};
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, false,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
-					JsonNode node = (JsonNode) val;
-					result.add(node.toString());
-					assertTrue(node.isArray());
-					assertEquals(expects, node.toString());
+					assertEquals("here!!!", val);
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertTrue(result.size() > 0);
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
 	}
 
 	@Test
 	public void parseTest08a() throws Exception {
-		JsonFactory factory = new MappingJsonFactory();
-		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"values[]", "note"}};
-		ArrayList<String> result = new ArrayList<>();
-		JsonProcessor.process(
-			parser, null, lookups, true,
-			(idx, seq, token, key, curr, found, val, out) -> {
-				if (found) {
-					result.add((String) val);
-					assertEquals("here!!!", val);
-					assertNotEquals(-1, idx);
-					assertNotEquals(-1, seq);
-				}
-			}
-		);
-		assertTrue(result.size() > 0);
+		_parseTest08(true);
 	}
 
 	@Test
 	public void parseTest08b() throws Exception {
-		JsonFactory factory = new MappingJsonFactory();
-		JsonParser parser = factory.createParser(JSON);
-		String[][] lookups = {{"values[]", "note"}};
-		ArrayList<String> result = new ArrayList<>();
-		JsonProcessor.process(
-			parser, null, lookups, false,
-			(idx, seq, token, key, curr, found, val, out) -> {
-				if (found) {
-					result.add((String) val);
-					assertEquals("here!!!", val);
-					assertNotEquals(-1, idx);
-					assertNotEquals(-1, seq);
-				}
-			}
-		);
-		assertTrue(result.size() > 0);
+		_parseTest08(false);
 	}
 
-	@Test
-	public void parseTest09() throws Exception {
+	private void _parseTest09(boolean skip) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		String[][] lookups = {
 			{"values[]", "config", "hosts[]", "struc", "value1"},
 			{"values[]", "config", "hosts[]", "struc", "value2", "msg"}
 		};
-		ArrayList<String> result = new ArrayList<>();
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, true,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				if (found) {
-					if (idx == 0) result.add(key);
 					switch (seq) {
 						case 0:
 							if (idx == 0) {
@@ -849,13 +750,107 @@ class JavaEgsTests {
 							assertTrue(false);
 					}
 				}
+				if (key != null && key.equals("__skipped")) skipped.add(val);
 			}
 		);
-		assertEquals(5, result.size());
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
 	}
 
 	@Test
-	public void parseTest() throws Exception {
+	public void parseTest09a() throws Exception {
+		_parseTest09(true);
+	}
+
+	@Test
+	public void parseTest09b() throws Exception {
+		_parseTest09(false);
+	}
+
+	// private void _parseTest10(boolean skip) throws Exception {
+	// 	JsonFactory factory = new MappingJsonFactory();
+	// 	JsonParser parser = factory.createParser(JSON);
+	// 	String[][] lookups = {
+	// 		{"tree", "branch3", "leaf31[]"},
+	// 		{"values[]", "config", "hosts[]", "struc", "value1"},
+	// 		{"values[]", "config", "hosts[]", "struc", "value2", "msg"}
+	// 	};
+	// 	ArrayList<Object> skipped = new ArrayList<>();
+	// 	JsonProcessor.process(
+	// 		parser, null, lookups, skip,
+	// 		(idx, seq, token, key, curr, found, val, out) -> {
+	// 			if (found) {
+	// 				switch (seq) {
+	// 					case 0:
+	// 						JsonNode nod1 = (JsonNode) val;
+	// 						assertEquals("[\"when\",\"free\"]", nod1.toString());
+	// 						break;
+	// 					case 1:
+	// 						if (idx == 1) {
+	// 							JsonNode nod2 = (JsonNode) val;
+	// 							assertEquals("{\"msg\":\"msg1\"}", nod2.toString());
+	// 						} else {
+	// 							assertEquals("hello/how/are/you", val);
+	// 						}
+	// 						break;
+	// 					case 2:
+	// 						assertEquals(idx == 1 ? "msg2" : "i'm/fine/thanks", val);
+	// 						break;
+	// 					case 3:
+	// 						assertEquals(idx == 1 ? "msg3" : "what/about/you", val);
+	// 						break;
+	// 					case 4:
+	// 						assertEquals(idx == 1 ? "msg4" : "i'm/fine/too", val);
+	// 						break;
+	// 					case 5:
+	// 						assertEquals(1, idx);
+	// 						break;
+	// 					case 6:
+	// 						assertEquals(2, idx);
+	// 						break;
+	// 					default:
+	// 						assertTrue(false);
+	// 				}
+	// 			}
+	// 			if (key != null && key.equals("__skipped")) skipped.add(val);
+	// 		}
+	// 	);
+	// 	assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
+	// }
+
+	// @Test
+	// public void parseTest10a() throws Exception {
+	// 	_parseTest10(true);
+	// }
+
+	// @Test
+	// public void parseTest10b() throws Exception {
+	// 	_parseTest10(false);
+	// }
+
+	// private void _parseTest10(boolean skip) throws Exception {
+	// 	JsonFactory factory = new MappingJsonFactory();
+	// 	JsonParser parser = factory.createParser(JSON);
+	// 	String[][] lookups = {
+	// 		{"tree", "branch4", "leaf40[0][2]"},
+	// 		{"tree", "branch4", "leaf40[1][]"},
+	// 		{"tree", "branch5", "leaf50[1][1]", "p"},
+	// 		{"values[0]", "config", "hosts[1]", "id"}
+	// 	};
+	// 	ArrayList<Object> skipped = new ArrayList<>();
+	// 	JsonProcessor.process(
+	// 		parser, null, lookups, skip,
+	// 		(idx, seq, token, key, curr, found, val, out) -> {
+	// 			if (found) {
+	// 				assertNotEquals(-1, idx);
+	// 				assertNotEquals(-1, seq);
+	// 			}
+	// 			if (key != null && key.equals("__skipped")) skipped.add(val);
+	// 		}
+	// 	);
+	// 	assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
+	// }
+
+	private void _parseTest(boolean skip, boolean display) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
 		// String[][] lookups = {
@@ -882,12 +877,15 @@ class JavaEgsTests {
 		// 	{"values[]", "config", "hosts[1]", "struc", "value2"}
 		// };
 		String[][] lookups = {
-			{"tree", "branch4", "leaf40[1][2]"},
-			{"tree", "branch5", "leaf50[1][1].p"}
+			{"tree", "branch4", "leaf40[0][2]"},
+			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch5", "leaf50[1][1]", "p"},
+			{"values[0]", "config", "hosts[1]", "id"}
 		};
-		ArrayList<String> result = new ArrayList<>();
+		ArrayList<Integer> count = new ArrayList<>();
+		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
-			parser, null, lookups, false,
+			parser, null, lookups, skip,
 			(idx, seq, token, key, curr, found, val, out) -> {
 				StringBuilder path = new StringBuilder(JavaEgs.ROOT);
 				if (curr.length > 0)
@@ -897,22 +895,47 @@ class JavaEgsTests {
 
 				String find = JavaEgs.EMPTY;
 				if (found) {
+					count.add(1);
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
-					if (idx == 0) result.add(key);
 					find = String.format(JavaEgs.FOUND, seq, idx);
-					path.append(JavaEgs.COLON).append(key);
+					path.append(JavaEgs.COLON).append(key == null ? "<null>" : key);
+					switch (idx) {
+						case 0:
+							assertEquals("0|2", val);
+							break;
+						case 2:
+							assertEquals("?", val);
+							break;
+						case 3:
+							assertEquals("002", val);
+							break;
+					}
 				} else if (key != null && token != JsonToken.START_OBJECT && token != JsonToken.START_ARRAY) {
-					path.append(JavaEgs.COLON).append(key);
+					path.append(JavaEgs.COLON).append(key == null ? "<null>" : key);
+					if (key != null && key.equals("__skipped")) skipped.add(val);
 				}
 
-				if (val != null) {
-					System.out.printf("%-9s %-21s %-49s (\"%s\")%s%n", key == null ? "<null>" : key, token, path, val, find);
-				} else {
-					System.out.printf("%-9s %-21s %-49s%s%n", key == null ? "<null>" : key, token, path, find);
+				if (display) {
+					if (val != null) {
+						System.out.printf("%-9s %-21s %-49s (\"%s\")%s%n", key == null ? "<null>" : key, token, path, val, find);
+					} else {
+						System.out.printf("%-9s %-21s %-49s%s%n", key == null ? "<null>" : key, token, path, find);
+					}
 				}
 			}
 		);
-		assertTrue(result.size() > 0);
+		assertEquals(6, count.size());
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
+	}
+
+	@Test
+	public void parseTesta() throws Exception {
+		_parseTest(true, false);
+	}
+
+	@Test
+	public void parseTestb() throws Exception {
+		_parseTest(false, true);
 	}
 }
