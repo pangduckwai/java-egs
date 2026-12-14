@@ -277,29 +277,65 @@ public class JsonProcessor {
 		}
 
 		/**
-		 * NOTE: in 'loose' mode, "xyz[]" (self) equals "xyz[999]" (other), but "xyz[999]" (self) does not equal "xyz[]" (other)
+		 * Returns < 0 if not equal, return 0 if loosely equal, return > 0 if matched exactly.
+		 * NOTE for 'loose' mode (return 0): a._equals(b) is not the same as b._equal(a) !!!
+		 *  #  [self]   [other]  [result]                              remarks
+		 * == ========  =======  ========  ================================================================
+		 * 01  x        y           -1     regardless of Path.i dimensions, since Path.n is not the same!!!
+		 * 02  x        x[]         -1     non-array never match an array
+		 * 03  x[]      x           -1     array never match a non-array
+		 * 04  x[]      x[]          1     unspecified index matches unspecified index
+		 * 05  x[]      x[1]         0     unspecified index loosely equal to specified index
+		 * 06  x[1]     x[]          1     compare to result of case '05'
+		 * 07  x[1]     x[1]         1
+		 * 08  x[1]     x[2]        -1     specified indices must match
+		 * 09  x[]      x[][]        0
+		 * 10  x[][]    x[][]        1     dimensions must be the same for full match
+		 * 11  x[][]    x[]         -1     compare to result of case '09'
+		 * 12  x[1]     x[1][]       0
+		 * 13  x[1]     x[1][2]      0
+		 * 14  x[1][]   x[1][]       1
+		 * 15  x[1][]   x[1][2]      0
+		 * 16  x[1][2]  x[1][2]      1
+		 * 17  x[1][3]  x[1][2]     -1
 		 */
-		private final boolean _equals(Object o, boolean loose) {
-			if (!(o instanceof Path)) return false;
+		private final int _equals(Object o) {
+			if (!(o instanceof Path)) return -1;
 
 			Path oth = (Path) o;
-			if (!n.equals(oth.n)) return false; // don't need to check the indices if names not the same
-			if (i.length != oth.i.length) return false; // don't need to check further if dimensions of Path.i are not the same
-			if (i.length <= 0) return true;
+			if (!n.equals(oth.n)) return -1; // rule 01
+			if (i.length <= 0) {
+				if (oth.i.length > 0)
+					return -1; // rule 02
+				else
+					return 1; // 'oth' is also a non-array
+			}
+			if (i.length > oth.i.length) return -1; // rule 03, 11
 
+			int c = 0;
 			for (int j = 0; j < i.length; j ++) {
-				if (loose) {
-					if (!((i[j] == -1 && oth.i[j] >= -1) || (i[j] > -1 && i[j] == oth.i[j]))) return false;
+				if (i[j] == oth.i[j]) {
+					c ++; // rule 04, 07, 10, 14, 16
 				} else {
-					if (i[j] != oth.i[j]) return false; // not equal, don't need to check further
+					if (oth.i[j] != -1) { // 'other' has specified index
+						if (i[j] != -1) return -1; // rule 08, 17
+					} else {
+						if (i[j] != -1) c ++; // rule 06
+					}
 				}
 			}
-			return true;
+			if (c == oth.i.length) {
+				return 1;
+			}
+			return 0;
 		}
 
 		@Override 
 		public final boolean equals(Object o) {
-			return _equals(o, false);
+			if (_equals(o) <= 0) {
+				return false;
+			}
+			return true;
 		}
 
 		public static final Path parse(String str) {
@@ -370,27 +406,40 @@ public class JsonProcessor {
 			if ((path == null && last == null) || lookup == null) return 0;
 			int p = (path == null) ? 0 : path.size();
 			int k = lookup.size();
-			int i;
+			int r, i, c = 0;
 			for (i = 0; i < p; i ++) {
 				if (i >= k) break; // path has more items than lookup
-				if (!lookup.get(i)._equals(path.get(i), true)) break; // use "not equal" + break to ensure the mathcing is consecutive
+				r = path.get(i)._equals(lookup.get(i));
+				if (r < 0)
+					break; // use "not equal" + break to ensure the mathcing is consecutive
+				else if (r == 0)
+					c ++;
+				else
+					c += 2;
 			}
 
-			// if the loop break early because of 1) not matching item found half way, or 2) path has more items than lookup,
+			// if the loop break early because of 1) partially matched or non-matching item found half way, or 2) path has more items than lookup,
 			// there is no point to process the additional 'last' node
 			if (last != null && i == p && i < k) {
 				p ++;
-				if (lookup.get(i)._equals(last, true)) i ++;
+				r = last._equals(lookup.get(i));
+				if (r == 0)
+					c ++;
+				else if (r > 0)
+					c += 2;
 			}
 
-			if (i <= 0) {
-				return 0; // not match at all
-			} else if (p > k) {
-				return 3; // already matched, but the path is a deeper node
-			} else if (i < k) {
-				return 1; // ontract
-			} else {
+			if (c < (p-1)*2) {
+				return -1; // not match
+			} else if (c == k*2) {
+				if (p > k) {
+					return 3; // already matched, but the path is a deeper node
+				}
 				return 2; // matched
+			} else if (c == (k*2)-1) {
+				return 1; // match entire array for arrays, ontrack for others
+			} else {
+				return 0; // ontrack
 			}
 		}
 	}
@@ -477,6 +526,7 @@ public class JsonProcessor {
 						}
 						for (idx = 0; idx < lookupCount; idx ++) {
 							switch (Path.match(currentPath, null, lookupPaths.get(idx))) {
+								case 0:
 								case 1:
 									ontrack = true;
 									break;
@@ -491,6 +541,7 @@ public class JsonProcessor {
 						currPath = Path.instance(currName);
 						for (idx = 0; idx < lookupCount; idx ++) {
 							switch (Path.match(currentPath, currPath, lookupPaths.get(idx))) {
+								case 0:
 								case 1:
 									ontrack = true;
 									break;
@@ -545,6 +596,7 @@ public class JsonProcessor {
 						currPath = Path.instance(currName, -1);
 						for (idx = 0; idx < lookupCount; idx ++) {
 							switch (Path.match(currentPath, currPath, lookupPaths.get(idx))) {
+								case 0:
 								case 1:
 									ontrack = true;
 									break;

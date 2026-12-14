@@ -766,93 +766,58 @@ class JavaEgsTests {
 		_parseTest09(false);
 	}
 
-	// private void _parseTest10(boolean skip) throws Exception {
-	// 	JsonFactory factory = new MappingJsonFactory();
-	// 	JsonParser parser = factory.createParser(JSON);
-	// 	String[][] lookups = {
-	// 		{"tree", "branch3", "leaf31[]"},
-	// 		{"values[]", "config", "hosts[]", "struc", "value1"},
-	// 		{"values[]", "config", "hosts[]", "struc", "value2", "msg"}
-	// 	};
-	// 	ArrayList<Object> skipped = new ArrayList<>();
-	// 	JsonProcessor.process(
-	// 		parser, null, lookups, skip,
-	// 		(idx, seq, token, key, curr, found, val, out) -> {
-	// 			if (found) {
-	// 				switch (seq) {
-	// 					case 0:
-	// 						JsonNode nod1 = (JsonNode) val;
-	// 						assertEquals("[\"when\",\"free\"]", nod1.toString());
-	// 						break;
-	// 					case 1:
-	// 						if (idx == 1) {
-	// 							JsonNode nod2 = (JsonNode) val;
-	// 							assertEquals("{\"msg\":\"msg1\"}", nod2.toString());
-	// 						} else {
-	// 							assertEquals("hello/how/are/you", val);
-	// 						}
-	// 						break;
-	// 					case 2:
-	// 						assertEquals(idx == 1 ? "msg2" : "i'm/fine/thanks", val);
-	// 						break;
-	// 					case 3:
-	// 						assertEquals(idx == 1 ? "msg3" : "what/about/you", val);
-	// 						break;
-	// 					case 4:
-	// 						assertEquals(idx == 1 ? "msg4" : "i'm/fine/too", val);
-	// 						break;
-	// 					case 5:
-	// 						assertEquals(1, idx);
-	// 						break;
-	// 					case 6:
-	// 						assertEquals(2, idx);
-	// 						break;
-	// 					default:
-	// 						assertTrue(false);
-	// 				}
-	// 			}
-	// 			if (key != null && key.equals("__skipped")) skipped.add(val);
-	// 		}
-	// 	);
-	// 	assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
-	// }
-
-	// @Test
-	// public void parseTest10a() throws Exception {
-	// 	_parseTest10(true);
-	// }
-
-	// @Test
-	// public void parseTest10b() throws Exception {
-	// 	_parseTest10(false);
-	// }
-
-	// private void _parseTest10(boolean skip) throws Exception {
-	// 	JsonFactory factory = new MappingJsonFactory();
-	// 	JsonParser parser = factory.createParser(JSON);
-	// 	String[][] lookups = {
-	// 		{"tree", "branch4", "leaf40[0][2]"},
-	// 		{"tree", "branch4", "leaf40[1][]"},
-	// 		{"tree", "branch5", "leaf50[1][1]", "p"},
-	// 		{"values[0]", "config", "hosts[1]", "id"}
-	// 	};
-	// 	ArrayList<Object> skipped = new ArrayList<>();
-	// 	JsonProcessor.process(
-	// 		parser, null, lookups, skip,
-	// 		(idx, seq, token, key, curr, found, val, out) -> {
-	// 			if (found) {
-	// 				assertNotEquals(-1, idx);
-	// 				assertNotEquals(-1, seq);
-	// 			}
-	// 			if (key != null && key.equals("__skipped")) skipped.add(val);
-	// 		}
-	// 	);
-	// 	assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
-	// }
-
-	private void _parseTest(boolean skip, boolean display) throws Exception {
+	private void _parseTest10(boolean skip, boolean display, String[][] lookups) throws Exception {
 		JsonFactory factory = new MappingJsonFactory();
 		JsonParser parser = factory.createParser(JSON);
+		ArrayList<Object> count = new ArrayList<>();
+		ArrayList<Object> skipped = new ArrayList<>();
+		JsonProcessor.process(
+			parser, null, lookups, skip,
+			(idx, seq, token, key, curr, found, val, out) -> {
+				StringBuilder path = new StringBuilder(JavaEgs.ROOT);
+				if (curr.length > 0)
+					path.append(JavaEgs.COLON).append(curr[0]);
+				for (int i = 1; i < curr.length; i ++)
+					path.append(JavaEgs.PERIOD).append(curr[i]);
+
+				String find = JavaEgs.EMPTY;
+				if (found) {
+					count.add(val);
+					assertNotEquals(-1, idx);
+					assertNotEquals(-1, seq);
+					find = String.format(JavaEgs.FOUND, seq, idx);
+					path.append(JavaEgs.COLON).append(key == null ? "<null>" : key);
+					switch (idx) {
+						case 0:
+							assertEquals("0|2", val);
+							break;
+						case 2:
+							assertEquals("?", val);
+							break;
+						case 3:
+							assertEquals("005", val);
+							break;
+					}
+				} else if (key != null && token != JsonToken.START_OBJECT && token != JsonToken.START_ARRAY) {
+					path.append(JavaEgs.COLON).append(key == null ? "<null>" : key);
+					if (key != null && key.equals("__skipped")) skipped.add(val);
+				}
+
+				if (display) {
+					if (val != null) {
+						System.out.printf("%-9s %-21s %-49s (\"%s\")%s%n", key == null ? "<null>" : key, token, path, val, find);
+					} else {
+						System.out.printf("%-9s %-21s %-49s%s%n", key == null ? "<null>" : key, token, path, find);
+					}
+				}
+			}
+		);
+		assertEquals(6, count.size());
+		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
+	}
+
+	@Test
+	public void parseTest10a() throws Exception {
 		// String[][] lookups = {
 		// 	{"values[]", "config", "hosts[]", "struc", "value2", "msg"},
 		// 	{"values[]", "config", "hosts[]", "struc", "value1"},
@@ -880,9 +845,48 @@ class JavaEgsTests {
 			{"tree", "branch4", "leaf40[0][2]"},
 			{"tree", "branch4", "leaf40[1][]"},
 			{"tree", "branch5", "leaf50[1][1]", "p"},
-			{"values[0]", "config", "hosts[1]", "id"}
+			{"values[]", "config", "hosts[2]", "id"}
 		};
-		ArrayList<Integer> count = new ArrayList<>();
+		_parseTest10(true, false, lookups);
+	}
+
+	@Test
+	public void parseTest10b() throws Exception {
+		String[][] lookups = {
+			{"tree", "branch4", "leaf40[0][2]"},
+			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch5", "leaf50[1][1]", "p"},
+			{"values[]", "config", "hosts[2]", "id"}
+		};
+		_parseTest10(false, false, lookups);
+	}
+
+	@Test
+	public void parseTest10c() throws Exception {
+		String[][] lookups = {
+			{"tree", "branch4", "leaf40[0][2]"},
+			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch5", "leaf50[1][1]", "p"},
+			{"values[2]", "config", "hosts[2]", "id"}
+		};
+		_parseTest10(true, false, lookups);
+	}
+
+	@Test
+	public void parseTest10d() throws Exception {
+		String[][] lookups = {
+			{"tree", "branch4", "leaf40[0][2]"},
+			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch5", "leaf50[1][1]", "p"},
+			{"values[2]", "config", "hosts[2]", "id"}
+		};
+		_parseTest10(false, false, lookups);
+	}
+
+	private void _parseTest(boolean skip, boolean display, String[][] lookups, int expectedMatches) throws Exception {
+		JsonFactory factory = new MappingJsonFactory();
+		JsonParser parser = factory.createParser(JSON);
+		ArrayList<Object> count = new ArrayList<>();
 		ArrayList<Object> skipped = new ArrayList<>();
 		JsonProcessor.process(
 			parser, null, lookups, skip,
@@ -895,22 +899,11 @@ class JavaEgsTests {
 
 				String find = JavaEgs.EMPTY;
 				if (found) {
-					count.add(1);
+					count.add(val);
 					assertNotEquals(-1, idx);
 					assertNotEquals(-1, seq);
 					find = String.format(JavaEgs.FOUND, seq, idx);
 					path.append(JavaEgs.COLON).append(key == null ? "<null>" : key);
-					switch (idx) {
-						case 0:
-							assertEquals("0|2", val);
-							break;
-						case 2:
-							assertEquals("?", val);
-							break;
-						case 3:
-							assertEquals("002", val);
-							break;
-					}
 				} else if (key != null && token != JsonToken.START_OBJECT && token != JsonToken.START_ARRAY) {
 					path.append(JavaEgs.COLON).append(key == null ? "<null>" : key);
 					if (key != null && key.equals("__skipped")) skipped.add(val);
@@ -925,17 +918,17 @@ class JavaEgsTests {
 				}
 			}
 		);
-		assertEquals(6, count.size());
+		assertEquals(expectedMatches, count.size());
 		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
 	}
 
 	@Test
-	public void parseTesta() throws Exception {
-		_parseTest(true, false);
-	}
-
-	@Test
-	public void parseTestb() throws Exception {
-		_parseTest(false, true);
+	public void parseTest() throws Exception {
+		String[][] lookups = {
+			{"tree", "branch3", "leaf30[]"},
+			{"tree", "branch4", "leaf40[1]"},
+			{"keys[]"}
+		};
+		_parseTest(true, true, lookups, 3);
 	}
 }
