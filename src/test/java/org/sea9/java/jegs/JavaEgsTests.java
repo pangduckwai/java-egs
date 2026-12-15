@@ -11,10 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Stack;
 
 import org.junit.jupiter.api.Test;
@@ -253,7 +251,7 @@ class JavaEgsTests {
 			_equalMethod.setAccessible(true);
 
 			Number rst = (Number) _equalMethod.invoke(p, q);
-			System.out.printf("%-8s %-8s => %2d\n", p, q, rst);
+			// System.out.printf("%-8s %-8s => %2d\n", p, q, rst);
 			switch (i) {
 				case 0:
 				case 1:
@@ -317,16 +315,54 @@ class JavaEgsTests {
 			null, null, null, null
 		};
 
+		int rst;
 		for (int i = 0; i < lookups.length; i ++) {
 			for (int j = 0; j < paths.length; j ++) {
-				System.out.printf(
-					" %-26s (%d) %-26s : %-13s => %2d\n",
-					JsonProcessor.Path.path(lookupPaths.get(i), false),
-					j,
-					JsonProcessor.Path.path(pathStacks.get(j), false),
-					lasts[j],
-					JsonProcessor.Path.match(pathStacks.get(j), lasts[j], lookupPaths.get(i))
-				);
+				rst = JsonProcessor.Path.match(pathStacks.get(j), lasts[j], lookupPaths.get(i));
+				if (rst >= 0) {
+					System.out.printf(
+						" %-26s (%d) %-26s : %-13s => %2d\n",
+						JsonProcessor.Path.path(lookupPaths.get(i), false), j,
+						JsonProcessor.Path.path(pathStacks.get(j), false),
+						lasts[j], rst
+					);
+				}
+
+				switch (i) {
+					case 0:
+						assertEquals(-1, rst);
+						break;
+					case 1:
+						switch (j) {
+							case 1:
+								assertEquals(0, rst);
+								break;
+							case 2:
+								assertEquals(2, rst);
+								break;
+							default:
+								assertEquals(-1, rst);
+						}
+						break;
+					case 2:
+						if (j == 4)
+							assertEquals(2, rst);
+						else
+							assertEquals(-1, rst);
+						break;
+					case 3:
+						if (j == 5)
+							assertEquals(2, rst);
+						else
+							assertEquals(-1, rst);
+						break;
+					case 4:
+						if (j == 6)
+							assertEquals(2, rst);
+						else
+							assertEquals(-1, rst);
+						break;
+				}
 			}
 		}
 	}
@@ -876,6 +912,11 @@ class JavaEgsTests {
 						case 0:
 							assertEquals("0|2", val);
 							break;
+						case 1:
+							JsonNode node = (JsonNode) val;
+							assertTrue(node.isArray());
+							assertEquals("[\"2|0\",\"2|1\",\"2|2\"]", node.toString());
+							break;
 						case 2:
 							assertEquals("?", val);
 							break;
@@ -897,7 +938,7 @@ class JavaEgsTests {
 				}
 			}
 		);
-		assertEquals(6, count.size());
+		assertEquals(4, count.size());
 		assertTrue(skip ? skipped.size() <= 0 : skipped.size() > 0);
 	}
 
@@ -928,18 +969,18 @@ class JavaEgsTests {
 		// };
 		String[][] lookups = {
 			{"tree", "branch4", "leaf40[0][2]"},
-			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch4", "leaf40[2][]"},
 			{"tree", "branch5", "leaf50[1][1]", "p"},
 			{"values[]", "config", "hosts[2]", "id"}
 		};
-		_parseTest10(true, false, lookups);
+		_parseTest10(true, true, lookups);
 	}
 
 	@Test
 	public void parseTest10b() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch4", "leaf40[0][2]"},
-			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch4", "leaf40[2][]"},
 			{"tree", "branch5", "leaf50[1][1]", "p"},
 			{"values[]", "config", "hosts[2]", "id"}
 		};
@@ -950,7 +991,7 @@ class JavaEgsTests {
 	public void parseTest10c() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch4", "leaf40[0][2]"},
-			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch4", "leaf40[2][]"},
 			{"tree", "branch5", "leaf50[1][1]", "p"},
 			{"values[2]", "config", "hosts[2]", "id"}
 		};
@@ -961,7 +1002,7 @@ class JavaEgsTests {
 	public void parseTest10d() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch4", "leaf40[0][2]"},
-			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch4", "leaf40[2][]"},
 			{"tree", "branch5", "leaf50[1][1]", "p"},
 			{"values[2]", "config", "hosts[2]", "id"}
 		};
@@ -989,6 +1030,20 @@ class JavaEgsTests {
 					assertNotEquals(-1, seq);
 					find = String.format(JavaEgs.FOUND, seq, idx);
 					path.append(JavaEgs.COLON).append(key == null ? "<null>" : key);
+
+					JsonNode node = (JsonNode) val;
+					assertTrue(node.isArray());
+					switch (idx) {
+						case 0:
+							assertEquals("[{\"id\":301,\"msg\":\"Let's\"},{\"id\":302,\"msg\":\"drink\"},{\"id\":303,\"msg\":\"tea\"}]", node.toString());
+							break;
+						case 1:
+							assertEquals("[\"1|0\",\"1|1\",\"1|2\"]", node.toString());
+							break;
+						case 2:
+							assertEquals("[\"id\",\"name\",\"scope\"]", node.toString());
+							break;
+					}
 				} else if (key != null && token != JsonToken.START_OBJECT && token != JsonToken.START_ARRAY) {
 					path.append(JavaEgs.COLON).append(key == null ? "<null>" : key);
 					if (key != null && key.equals("__skipped")) skipped.add(val);
@@ -1014,6 +1069,6 @@ class JavaEgsTests {
 			{"tree", "branch4", "leaf40[1][]"},
 			{"keys[]"}
 		};
-		_parseTest(true, true, lookups, 3);
+		_parseTest(true, false, lookups, 3);
 	}
 }

@@ -591,6 +591,25 @@ public class JsonProcessor {
 							arrayLevel.merge(currArrayPath, 0, (a, b) -> a + 1);
 							currentPath.peek().nextIndex(currArrayIdx);
 						}
+						for (idx = 0; idx < lookupCount; idx ++) {
+							switch (Path.match(currentPath, null, lookupPaths.get(idx))) {
+								case 0:
+								case 1:
+									ontrack = true;
+									break;
+								case 2: // found!
+									matched = true; // do not push to stacks here because after 'readValueAsTree', the corresponding END_ARRAY event is not fired
+									action.exec(idx, seq, token, currName, Path.toArray(currentPath), true, parser.readValueAsTree(), out);
+									break;
+							}
+						}
+						if (matched) {
+							currArrayPath = Path.path(currentPath, true);
+							if (arrayLevel.containsKey(currArrayPath)) {
+								arrayLevel.merge(currArrayPath, 0, (a, b) -> a - 1);
+							}
+							break;
+						}
 					} else if (lookupCount > 0) {
 						currPath = Path.instance(currName, -1);
 						for (idx = 0; idx < lookupCount; idx ++) {
