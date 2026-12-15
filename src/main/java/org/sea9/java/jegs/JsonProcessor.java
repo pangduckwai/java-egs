@@ -299,10 +299,7 @@ public class JsonProcessor {
 		 * 16  x[1][2]  x[1][2]      1
 		 * 17  x[1][3]  x[1][2]     -1
 		 */
-		private final int _equals(Object o) {
-			if (!(o instanceof Path)) return -1;
-
-			Path oth = (Path) o;
+		private final int _equals(Path oth) {
 			if (!n.equals(oth.n)) return -1; // rule 01
 			if (i.length <= 0) {
 				if (oth.i.length > 0)
@@ -332,7 +329,9 @@ public class JsonProcessor {
 
 		@Override 
 		public final boolean equals(Object o) {
-			if (_equals(o) <= 0) {
+			if (!(o instanceof Path)) return false;
+			Path oth = (Path) o;
+			if (_equals(oth) <= 0) {
 				return false;
 			}
 			return true;
@@ -429,7 +428,7 @@ public class JsonProcessor {
 					c += 2;
 			}
 
-			if (c < (p-1)*2) {
+			if (c < (p*2)-1) {
 				return -1; // not match
 			} else if (c == k*2) {
 				if (p > k) {

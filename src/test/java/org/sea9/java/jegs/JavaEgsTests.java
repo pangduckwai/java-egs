@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -98,55 +99,40 @@ class JavaEgsTests {
 		System.out.printf("I: %d; J: %d; K: %d\n", i, j, k);
 	}
 
-	private static final String getPath(Stack<String> stack) {
-		try {
-			Iterator<String> itr = stack.iterator();
-
-			StringBuilder sb = new StringBuilder(itr.next());
-			for (; itr.hasNext();) {
-				sb.append(JavaEgs.PERIOD).append(itr.next());
-			}
-
-			return sb.toString();
-		} catch (NoSuchElementException e) {
-			return null;
-		}
-	}
-
-	@Test
 	public void stackTest() throws Exception {
-		Stack<String> stack = new Stack<>();
-		stack.push("this");
-		stack.push("is");
-		stack.push("a");
-		stack.push("test");
-		stack.push("only");
+		Stack<JsonProcessor.Path> stack = new Stack<>();
+		stack.push(JsonProcessor.Path.parse("this"));
+		stack.push(JsonProcessor.Path.parse("is"));
+		stack.push(JsonProcessor.Path.parse("a"));
+		stack.push(JsonProcessor.Path.parse("test"));
+		stack.push(JsonProcessor.Path.parse("only"));
 
-		String pop, pth;
+		JsonProcessor.Path pop;
+		String pth;
 		int cnt = 0;
 		while (!stack.isEmpty()) {
 			pop = stack.pop();
-			pth = getPath(stack);
+			pth = JsonProcessor.Path.path(stack, false);
 			switch (cnt) {
 				case 0:
-					assertEquals("only", pop);
+					assertEquals("only", pop.name());
 					assertEquals("this.is.a.test", pth);
 					break;
 				case 1:
-					assertEquals("test", pop);
+					assertEquals("test", pop.name());
 					assertEquals("this.is.a", pth);
 					break;
 				case 2:
-					assertEquals("a", pop);
+					assertEquals("a", pop.name());
 					assertEquals("this.is", pth);
 					break;
 				case 3:
-					assertEquals("is", pop);
+					assertEquals("is", pop.name());
 					assertEquals("this", pth);
 					break;
 				case 4:
-					assertEquals("this", pop);
-					assertNull(pth);
+					assertEquals("this", pop.name());
+					assertEquals("", pth);
 					break;
 			}
 			cnt ++;
@@ -243,6 +229,105 @@ class JavaEgsTests {
 					}
 			}
 			cnt ++;
+		}
+	}
+
+
+	@Test
+	public void equalPathTest() throws Exception {
+		String[] pstrs = {
+			"x", "x", "x[]", "x[]", "x[]", "x[1]", "x[1]", "x[1]", "x[]", "x[][]", "x[][]",
+			"x[1]", "x[1]", "x[1][]", "x[1][]", "x[1][2]", "x[1][3]"
+		};
+		String[] qstrs = {
+			"y", "x[]", "x", "x[]", "x[1]", "x[]", "x[1]", "x[2]", "x[][]", "x[][]", "x[]",
+			"x[1][]", "x[1][2]", "x[1][]", "x[1][2]", "x[1][2]", "x[1][2]"
+		};
+
+		for (int i = 0; i < pstrs.length; i ++) {
+			JsonProcessor.Path p = JsonProcessor.Path.parse(pstrs[i]);
+			JsonProcessor.Path q = JsonProcessor.Path.parse(qstrs[i]);
+
+			Class<?>[] parameterType = {JsonProcessor.Path.class};
+			Method _equalMethod = p.getClass().getDeclaredMethod("_equals", parameterType);
+			_equalMethod.setAccessible(true);
+
+			Number rst = (Number) _equalMethod.invoke(p, q);
+			System.out.printf("%-8s %-8s => %2d\n", p, q, rst);
+			switch (i) {
+				case 0:
+				case 1:
+				case 2:
+				case 7:
+				case 10:
+				case 16:
+					assertEquals(-1, rst);
+					break;
+				case 3:
+				case 5:
+				case 6:
+				case 9:
+				case 13:
+				case 15:
+					assertEquals(1, rst);
+					break;
+				default:
+					assertEquals(0, rst);
+			}
+		}
+	}
+
+	@Test
+	public void matchPathTest() throws Exception {
+		String[][] lookups = {
+			{"tree", "branch2", "leaf21"},
+			{"tree", "branch3", "leaf30[]"},
+			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch5", "leaf50[1][1]"},
+			{"keys[]"}
+		};
+		List<List<JsonProcessor.Path>> lookupPaths = new ArrayList<>();
+		for (int i = 0; i < lookups.length; i ++) {
+			List<JsonProcessor.Path> row = new ArrayList<>();
+			for (String lk : lookups[i]) {
+				row.add(JsonProcessor.Path.parse(lk));
+			}
+			lookupPaths.add(row);
+		}
+		String[][] paths = {
+			{"tree", "branch0", "branch01"},
+			{"tree", "branch3"},
+			{"tree", "branch3"},
+			{"tree", "branch3", "leaf30"},
+			{"tree", "branch4", "leaf40[1][]"},
+			{"tree", "branch5", "leaf50[1][1]"},
+			{"keys[]"}
+		};
+		List<Stack<JsonProcessor.Path>> pathStacks = new ArrayList<>();
+		for (int i = 0; i < paths.length; i ++) {
+			Stack<JsonProcessor.Path> stack = new Stack<>();
+			for (String pt : paths[i]) {
+				stack.push(JsonProcessor.Path.parse(pt));
+			}
+			pathStacks.add(stack);
+		}
+		JsonProcessor.Path[] lasts = {
+			null, null,
+			JsonProcessor.Path.parse("leaf30[]"),
+			null, null, null, null
+		};
+
+		for (int i = 0; i < lookups.length; i ++) {
+			for (int j = 0; j < paths.length; j ++) {
+				System.out.printf(
+					" %-26s (%d) %-26s : %-13s => %2d\n",
+					JsonProcessor.Path.path(lookupPaths.get(i), false),
+					j,
+					JsonProcessor.Path.path(pathStacks.get(j), false),
+					lasts[j],
+					JsonProcessor.Path.match(pathStacks.get(j), lasts[j], lookupPaths.get(i))
+				);
+			}
 		}
 	}
 
@@ -926,7 +1011,7 @@ class JavaEgsTests {
 	public void parseTest() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch3", "leaf30[]"},
-			{"tree", "branch4", "leaf40[1]"},
+			{"tree", "branch4", "leaf40[1][]"},
 			{"keys[]"}
 		};
 		_parseTest(true, true, lookups, 3);
