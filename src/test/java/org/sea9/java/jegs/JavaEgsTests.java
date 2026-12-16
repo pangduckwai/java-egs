@@ -559,6 +559,64 @@ class JavaEgsTests {
 		"      }\r\n" + //
 		"    }\r\n" + //
 		"  ],\r\n" + //
+		"  \"mixed\": {\r\n" + //
+		"    \"first\": [\r\n" + //
+		"      [\r\n" + //
+		"        [\r\n" + //
+		"          {\"x\": 0, \"y\": 0, \"z\": 0, \"val\": \"this\"},\r\n" + //
+		"          {\"x\": 0, \"y\": 0, \"z\": 1, \"val\": \"is\"}\r\n" + //
+		"        ],\r\n" + //
+		"        [\r\n" + //
+		"          {\"x\": 0, \"y\": 1, \"z\": 0, \"val\": \"a\"},\r\n" + //
+		"          {\"x\": 0, \"y\": 1, \"z\": 1, \"val\": \"top\"}\r\n" + //
+		"        ]\r\n" + //
+		"      ],\r\n" + //
+		"      [\r\n" + //
+		"        [\r\n" + //
+		"          {\"x\": 1, \"y\": 0, \"z\": 0, \"val\": \"secret\"},\r\n" + //
+		"          {\"x\": 1, \"y\": 0, \"z\": 1, \"val\": \"message\"},\r\n" + //
+		"          {\"x\": 1, \"y\": 0, \"z\": 2, \"val\": \",\"}\r\n" + //
+		"        ],\r\n" + //
+		"        [\r\n" + //
+		"          {\"x\": 1, \"y\": 1, \"z\": 0, \"val\": \"stop\"},\r\n" + //
+		"          {\"x\": 1, \"y\": 1, \"z\": 1, \"val\": \"reading\"},\r\n" + //
+		"          {\"x\": 1, \"y\": 1, \"z\": 2, \"val\": \"immediately\"},\r\n" + //
+		"          {\"x\": 1, \"y\": 1, \"z\": 3, \"val\": \"!\"}\r\n" + //
+		"        ]\r\n" + //
+		"      ],\r\n" + //
+		"      [\r\n" + //
+		"        [\r\n" + //
+		"          {\"x\": 2, \"y\": 0, \"z\": 0, \"val\": \"why\"},\r\n" + //
+		"          {\"x\": 2, \"y\": 0, \"z\": 1, \"val\": \"are\"},\r\n" + //
+		"          {\"x\": 2, \"y\": 0, \"z\": 2, \"val\": \"you\"},\r\n" + //
+		"          {\"x\": 2, \"y\": 0, \"z\": 3, \"val\": \"still\"},\r\n" + //
+		"          {\"x\": 2, \"y\": 0, \"z\": 4, \"val\": \"here?\"}\r\n" + //
+		"        ],\r\n" + //
+		"        [\r\n" + //
+		"          {\"x\": 2, \"y\": 1, \"z\": 0, \"val\": \"STOP\"},\r\n" + //
+		"          {\"x\": 2, \"y\": 1, \"z\": 1, \"val\": \"READING\"},\r\n" + //
+		"          {\"x\": 2, \"y\": 1, \"z\": 2, \"val\": \"already!\"}\r\n" + //
+		"        ]\r\n" + //
+		"      ]\r\n" + //
+		"    ],\r\n" + //
+		"    \"bridge\": {\r\n" + //
+		"      \"msg\": {\r\n" + //
+		"        \"type\": \"obj\",\r\n" + //
+		"        \"val\": \"i\"\r\n" + //
+		"      }\r\n" + //
+		"    },\r\n" + //
+		"    \"second\": [\r\n" + //
+		"      [\r\n" + //
+		"        {\"x\": 0, \"y\": 0, \"val\": \"said\"},\r\n" + //
+		"        {\"x\": 0, \"y\": 1, \"val\": \"get\"}\r\n" + //
+		"      ],\r\n" + //
+		"      [\r\n" + //
+		"        {\"x\": 1, \"y\": 0, \"val\": \"lost\"},\r\n" + //
+		"        {\"x\": 1, \"y\": 1, \"val\": \"now\"},\r\n" + //
+		"        {\"x\": 1, \"y\": 2, \"val\": \"!!!\"}\r\n" + //
+		"      ]\r\n" + //
+		"    ]\r\n" + //
+		"  },\r\n" + //
 		"  \"not\": {\r\n" + //
 		"    \"shown\": {\r\n" + //
 		"      \"if\": {\r\n" + //
@@ -829,12 +887,12 @@ class JavaEgsTests {
 				assertEquals(expects[seq][idx], val);
 			}
 		};
-		_parseTest(true, false, lookups, 16, null); // TODO HERE!!!!!!!!!!!!
+		_parseTest(true, false, lookups, 16, validate);
 		_parseTest(false, false, lookups, 16, validate);
 	}
 
 	@Test
-	public void parseTest09() throws Exception {
+	public void parseTest08() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch0", "branch01", "leaf013"},
 			{"tree", "branch1", "branch10", "branch101", "leaf1013"},
@@ -860,7 +918,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest10() throws Exception {
+	public void parseTest09() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch3", "leaf30[2]"},
 			{"values[]", "config", "hosts[1]", "id"},
@@ -892,7 +950,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest11() throws Exception {
+	public void parseTest10() throws Exception {
 		String[][] lookups1 = {
 			{"tree", "branch4", "leaf40[0][2]"},
 			{"tree", "branch4", "leaf40[2][]"},
@@ -931,7 +989,7 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest12() throws Exception {
+	public void parseTest11() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch3", "leaf30[]"},
 			{"tree", "branch4", "leaf40[1][]"},
@@ -958,12 +1016,15 @@ class JavaEgsTests {
 	}
 
 	@Test
-	public void parseTest13() throws Exception {
+	public void parseTest12() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch4", "leaf40[0]"}, // NOTE: this does not match
 			{"tree", "branch4", "leaf40[1][2]"},
 			{"tree", "branch4", "leaf40[2][]"},
+			{"tree", "branch5", "leaf50[][2]", "p"}
 		};
+		String[] expects = {"yum", "yat", "ding"}, conv = {};
+		ArrayList<String> count = new ArrayList<>();
 		Assert validate = (idx, seq, token, key, curr, val, node) -> {
 			switch (idx) {
 				// case 0: // no match
@@ -974,16 +1035,23 @@ class JavaEgsTests {
 				case 2:
 					assertEquals("[\"2|0\",\"2|1\",\"2|2\"]", node.toString());
 					break;
+				case 3:
+					count.add((String) val);
+					break;
 				default:
 					assertTrue(false);
 			}
 		};
-		_parseTest(true, false, lookups, 2, validate);
-		_parseTest(false, false, lookups, 2, validate);
+		_parseTest(true, false, lookups, 5, validate);
+		assertArrayEquals(expects, count.toArray(conv));
+
+		count.clear();
+		_parseTest(false, false, lookups, 5, validate);
+		assertArrayEquals(expects, count.toArray(conv));
 	}
 
 	@Test
-	public void parseTest14() throws Exception {
+	public void parseTest13() throws Exception {
 		String[][] lookups = {
 			{"tree", "branch4", "leaf40[]"},
 			{"tree", "branch5", "leaf50[][]"},
@@ -1007,5 +1075,41 @@ class JavaEgsTests {
 		assertTrue(count.contains("[{\"r\":1,\"c\":0,\"p\":\"cha\"},{\"r\":1,\"c\":1,\"p\":\"?\"},{\"r\":1,\"c\":2,\"p\":\"yat\"}]"));
 		assertTrue(count.contains("[{\"r\":2,\"c\":0,\"p\":\"ding\"},{\"r\":2,\"c\":1,\"p\":\"yat\"},{\"r\":2,\"c\":2,\"p\":\"ding\"}]"));
 		assertEquals(6, count.size());
+	}
+
+	@Test
+	public void parseTest14() throws Exception {
+		String[][] lookups = {
+			{"tree", "branch2", "leaf20"},
+			{"tree", "branch2", "leaf22"},
+			{"mixed", "first[][][1]", "x"},
+			{"mixed", "first[][][1]", "y"},
+			{"mixed", "first[][][1]", "z"},
+			{"mixed", "first[][][1]", "val"},
+			{"mixed", "bridge", "msg"},
+			{"mixed", "second[][1]", "x"},
+			{"mixed", "second[][1]", "y"},
+			{"mixed", "second[][1]", "val"}
+		};
+		String[][] expects = {
+			{"I'm", "too", null, null, null, null, null, null, null, null},
+			{null, null, null, null, null, "is", null, null, null, null},
+			{null, null, null, null, null, "top", null, null, null, null},
+			{null, null, null, null, null, "message", null, null, null},
+			{null, null, null, null, null, "reading", null, null, null},
+			{null, null, null, null, null, "are", null, null, null},
+			{null, null, null, null, null, "READING", null, null, null},
+			{null, null, null, null, null, null, "{\"type\":\"obj\",\"val\":\"i\"}", null, null},
+			{null, null, null, null, null, null, null, null, null, "get"},
+			{null, null, null, null, null, null, null, null, null, "now"}
+		};
+		Assert validate = (idx, seq, token, key, curr, val, node) -> {
+			if (seq == 7 && idx == 6)
+				assertEquals(expects[seq][idx], node.toString());
+			else if (expects[seq][idx] != null)
+				assertEquals(expects[seq][idx], val);
+		};
+		_parseTest(true, false, lookups, 33, validate);
+		_parseTest(false, false, lookups, 33, validate);
 	}
 }

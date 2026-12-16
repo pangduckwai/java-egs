@@ -520,6 +520,10 @@ public class JsonProcessor {
 			switch (token) {
 				case START_OBJECT:
 					if (currName == null) { // current token is null, means either the current node is the root, or is one of the array items of type object.
+						if (found) {
+							seq ++;
+							found = false; // reset any pending founds
+						}
 						if (!currentPath.empty()) { // not the root, it is one of the array items of type object
 							currentPath.peek().nextIndex(currArrayIdx); // record the array index of this item
 						}
