@@ -85,7 +85,7 @@ public class JavaEgs {
 
 						JsonProcessor.process(
 							JsonProcessor.Config.parse(Arrays.copyOfRange(args, 1, args.length)),
-							(idx, seq, token, key, curr, look, found, val, out) -> {
+							(idx, seq, token, key, curr, found, val, out) -> {
 								StringBuilder path = new StringBuilder(ROOT);
 								if (curr.length > 0)
 									path.append(COLON).append(curr[0]);
@@ -127,7 +127,7 @@ public class JavaEgs {
 
 						JsonProcessor.process(
 							JsonProcessor.Config.parse(Arrays.copyOfRange(args, 1, args.length)),
-							(idx, seq, token, key, curr, look, found, val, out) -> {
+							(idx, seq, token, key, curr, found, val, out) -> {
 								if (!found)
 									return;
 
